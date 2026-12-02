@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Стенд схемы «12 корзин»: полный конфиг под пользователя.
+"""Схема маршрутизации Tachyon 2.0: 12 корзин для российского трафика.
 
-Проверяем не красоту, а компиляцию и то, что каждый домен попадает
-в свою корзину. Списки — настоящие имена из каталога tachyon-lists.
+Генерирует tachyon.json по схеме ниже. В репозитории лежит демонстрационный
+вариант с тестовыми нодами; свою подписку можно подставить на лету:
+
+    python3 scripts/make_config.py --links-file subscription.txt
+
+Списки — настоящие имена из каталога tachyon-lists.
 """
 import argparse, json, os, urllib.parse, pathlib
 
@@ -23,7 +27,13 @@ NODES = [
     ("🇩🇪 Frankfurt 01", "de1.example.com"),
 ]
 links = [vless(n, h) for n, h in NODES]
-EXCLUDE_NAME = "(?i)bridge|мост|relay|lte"
+# Ловушка 20: (?i) в шаблоне можно указывать ТОЛЬКО ОДИН раз, в начале.
+# Два флага подряд делают regex невалидным — и exclude_name_regex молча
+# игнорируется: в группу попадают ноды, которые должны были отсеяться.
+# Проверено на бинарнике: "(?i)bridge|...( (?i)lte...)" -> мост остался в группе.
+LTE_RE = "(?i)lte|4g|mobile"
+BRIDGE_RE = "(?i)bridge|мост|relay"
+COUNTRY_EXCLUDE_RE = "(?i)bridge|мост|relay|lte|4g|mobile"
 
 store = {
     "settings": {
@@ -61,17 +71,17 @@ store = {
          "filter_deny_regex": "(?i)lte"},
     ],
 
+    # Группы нод: 2 страновых + 1 общая.
+    # Страновые — страна без мостов и без LTE.
+    # Общая — ВСЕ серверы подписки, кроме LTE (мосты и ноды без флага страны
+    # остаются здесь; отдельной группы под мосты не делаем).
     "outbound_groups": [
-        {"id": "grp_fi", "name": "Финляндия", "enabled": True, "filter_mode": "mixed",
-         "include_country_flags": ["FI"], "exclude_name_regex": EXCLUDE_NAME},
-        {"id": "grp_nl", "name": "Нидерланды", "enabled": True, "filter_mode": "mixed",
-         "include_country_flags": ["NL"], "exclude_name_regex": EXCLUDE_NAME},
-        {"id": "grp_se", "name": "Швеция", "enabled": True, "filter_mode": "mixed",
-         "include_country_flags": ["SE"], "exclude_name_regex": EXCLUDE_NAME},
-        {"id": "grp_bridges", "name": "Мосты", "enabled": True, "filter_mode": "include",
-         "include_name_regex": "(?i)bridge|мост|relay"},
-        {"id": "grp_others", "name": "Остальные", "enabled": True, "filter_mode": "exclude",
-         "exclude_country_flags": ["FI", "NL", "SE"], "exclude_name_regex": EXCLUDE_NAME},
+        {"id": "grp_nl", "name": "Нидерланды (без LTE)", "enabled": True, "filter_mode": "mixed",
+         "include_country_flags": ["NL"], "exclude_name_regex": COUNTRY_EXCLUDE_RE},
+        {"id": "grp_se", "name": "Швеция (без LTE)", "enabled": True, "filter_mode": "mixed",
+         "include_country_flags": ["SE"], "exclude_name_regex": COUNTRY_EXCLUDE_RE},
+        {"id": "grp_all", "name": "Все серверы (без LTE)", "enabled": True, "filter_mode": "mixed",
+         "exclude_name_regex": LTE_RE},
     ],
 
     # Балансировщики: у каждого свой фильтр по странам.
@@ -90,6 +100,24 @@ store = {
         {"id": "bal_sticky_se", "name": "Sticky только SE", "enabled": True,
          "balancer_type": "urltest", "mode": "sticky", "sticky_hash": "domain",
          "include_country_flags": ["SE"], "filter_mode": "mixed",
+         "testing_url": "https://cp.cloudflare.com/generate_204",
+         "check_interval": 180, "tolerance": 50},
+        # Умолчания, ограниченные странами. Нужны, потому что grp_all добавлен
+        # в каждую корзину: без них пул по умолчанию стал бы "все серверы",
+        # а раньше для «Аккаунтных» было NL+SE, для «Трекеров» — NL.
+        {"id": "bal_sticky_nlse", "name": "Sticky NL+SE", "enabled": True,
+         "balancer_type": "urltest", "mode": "sticky", "sticky_hash": "domain",
+         "include_country_flags": ["NL", "SE"], "filter_mode": "mixed",
+         "testing_url": "https://cp.cloudflare.com/generate_204",
+         "check_interval": 180, "tolerance": 50},
+        {"id": "bal_stability_nlse", "name": "Stability NL+SE", "enabled": True,
+         "balancer_type": "urltest", "mode": "stability",
+         "include_country_flags": ["NL", "SE"], "filter_mode": "mixed",
+         "testing_url": "https://cp.cloudflare.com/generate_204",
+         "check_interval": 180, "tolerance": 80},
+        {"id": "bal_fastest_nl", "name": "Fastest NL", "enabled": True,
+         "balancer_type": "urltest", "mode": "least_test",
+         "include_country_flags": ["NL"], "filter_mode": "mixed",
          "testing_url": "https://cp.cloudflare.com/generate_204",
          "check_interval": 180, "tolerance": 50},
         {"id": "bal_stability", "name": "Stability", "enabled": True,
@@ -122,7 +150,10 @@ store = {
         {"id": "c_track", "name": "Трекеры", "condition_type": "atomic",
          "community_lists": ["rutracker_lampa"]},
         {"id": "c_ru", "name": "Россия", "condition_type": "atomic",
-         "community_lists": ["ru_domains", "russia_inside"]},
+         "community_lists": ["ru_domains", "russia_inside"],
+         # geoip_codes: "ru" добавляет маршрут по IP-гео РФ и DNS-правило для
+         # зон .ru/.su/.xn--p1ai (реальные IP вместо fake-IP).
+         "geoip_codes": ["ru"]},
         {"id": "c_cdn", "name": "Заблокированные CDN", "condition_type": "atomic",
          "community_lists": ["cloudflare", "cloudfront", "fastly"]},
         {"id": "c_ads", "name": "Реклама", "condition_type": "atomic",
@@ -159,19 +190,20 @@ store = {
          "desync_auto_tune": True, "condition_refs": ["c_yt_tw"]},
         # 4. Аккаунтные — несколько авто-групп + один manual
         {"id": "sec_acct", "label": "Аккаунтные", "enabled": True, "action": "connection",
-         "balancer_refs": ["bal_sticky", "bal_sticky_nl", "bal_sticky_se",
+         "balancer_refs": ["bal_sticky_nlse", "bal_sticky_nl", "bal_sticky_se", "bal_sticky",
                            "bal_stability", "bal_fastest", "bal_manual"],
-         "outbound_group_refs": ["grp_nl", "grp_se"],
+         "outbound_group_refs": ["grp_nl", "grp_se", "grp_all"],
          "fail_policy": "block", "condition_refs": ["c_acct"]},
-        # 5. Игры — sticky, те же страны
+        # 5. Игры — sticky, те же страны; при отказе нод — напрямую (игра не должна отваливаться)
         {"id": "sec_games", "label": "Игры", "enabled": True, "action": "connection",
-         "balancer_refs": ["bal_sticky", "bal_sticky_nl", "bal_sticky_se", "bal_manual"],
-         "outbound_group_refs": ["grp_nl", "grp_se"],
-         "fail_policy": "block", "condition_refs": ["c_games"]},
-        # 6. Медиа — скорость важнее постоянного IP
+         "balancer_refs": ["bal_sticky_nlse", "bal_sticky_nl", "bal_sticky_se", "bal_sticky",
+                           "bal_manual"],
+         "outbound_group_refs": ["grp_nl", "grp_se", "grp_all"],
+         "fail_policy": "direct", "condition_refs": ["c_games"]},
+        # 6. Медиа — скорость важнее постоянного IP; пул — все серверы, кроме LTE
         {"id": "sec_media", "label": "Медиа", "enabled": True, "action": "connection",
          "balancer_refs": ["bal_stability", "bal_fastest", "bal_manual"],
-         "outbound_group_refs": ["grp_nl", "grp_se", "grp_others"],
+         "outbound_group_refs": ["grp_all"],
          "fail_policy": "direct", "condition_refs": ["c_media"]},
         # 7. 18+ / аниме — корзина-группа: desync по умолчанию, туннель вручную
         {"id": "sec_adult", "label": "18+ и аниме", "enabled": True, "action": "group",
@@ -181,13 +213,13 @@ store = {
          "action": "desync", "connection_type": "desync", "desync_preset": "multi_disorder",
          "desync_auto_tune": True, "condition_refs": ["c_empty_d"]},
         {"id": "sec_adult_tun", "label": "  → через туннель", "enabled": True,
-         "action": "connection", "balancer_refs": ["bal_stability", "bal_manual"],
-         "outbound_group_refs": ["grp_nl", "grp_se"], "fail_policy": "direct",
+         "action": "connection", "balancer_refs": ["bal_stability_nlse", "bal_stability", "bal_manual"],
+         "outbound_group_refs": ["grp_nl", "grp_se", "grp_all"], "fail_policy": "direct",
          "condition_refs": ["c_empty_t"]},
         # 8. Трекеры
         {"id": "sec_track", "label": "Трекеры", "enabled": True, "action": "connection",
-         "balancer_refs": ["bal_fastest", "bal_manual"],
-         "outbound_group_refs": ["grp_nl"], "fail_policy": "direct",
+         "balancer_refs": ["bal_fastest_nl", "bal_fastest", "bal_manual"],
+         "outbound_group_refs": ["grp_nl", "grp_all"], "fail_policy": "direct",
          "condition_refs": ["c_track"]},
         # 9. Россия — напрямую
         {"id": "sec_ru", "label": "Россия", "enabled": True, "action": "bypass",
@@ -203,10 +235,12 @@ store = {
         # 12. Реклама
         {"id": "sec_ads", "label": "Реклама и телеметрия", "enabled": True,
          "action": "block", "condition_refs": ["c_ads"]},
-        # 13. Всё остальное — ОБЯЗАТЕЛЬНО последним
+        # 13. Всё остальное — ОБЯЗАТЕЛЬНО последним.
+        # По умолчанию stability (он первый в списке = default селектора),
+        # sticky по домену — второй вариант, доступен в панели.
         {"id": "sec_all", "label": "Всё остальное", "enabled": True, "action": "connection",
-         "match_all": True, "balancer_refs": ["bal_stability", "bal_manual"],
-         "outbound_group_refs": ["grp_nl", "grp_se", "grp_fi", "grp_others", "grp_bridges"],
+         "match_all": True, "balancer_refs": ["bal_stability", "bal_sticky", "bal_manual"],
+         "outbound_group_refs": ["grp_all"],
          "fail_policy": "direct"},
     ],
 }
@@ -214,7 +248,28 @@ store = {
 ap = argparse.ArgumentParser(description="Генерация tachyon.json для схемы «12 корзин»")
 ap.add_argument("-o", "--out", default=None,
                 help="каталог для tachyon.json (по умолчанию <repo>/config)")
+ap.add_argument("--links-file", default=None,
+                help="файл со ссылками подписки (одна vless://... в строке, # — комментарий)")
+ap.add_argument("--session-secret", default=None,
+                help="session_secret для панели (по умолчанию плейсхолдер из репозитория)")
 args = ap.parse_args()
+
+if args.links_file:
+    links = []
+    for line in pathlib.Path(args.links_file).read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            links.append(line)
+    if not links:
+        raise SystemExit("в %s не найдено ни одной ссылки" % args.links_file)
+    for src in store["outbound_sources"]:
+        if src.get("source_type") == "proxy_links":
+            src["proxy_links"] = links
+    print("ссылок из %s: %d" % (args.links_file, len(links)))
+
+if args.session_secret:
+    store["settings"]["session_secret"] = args.session_secret
+    print("session_secret задан")
 
 out = pathlib.Path(args.out) if args.out else pathlib.Path(__file__).resolve().parent.parent / "config"
 out.mkdir(parents=True, exist_ok=True)
