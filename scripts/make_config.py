@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Стенд схемы «12 корзин»: полный конфиг под пользователя.
+"""Схема маршрутизации Tachyon 2.0: 12 корзин для российского трафика.
 
-Проверяем не красоту, а компиляцию и то, что каждый домен попадает
-в свою корзину. Списки — настоящие имена из каталога tachyon-lists.
+Генерирует tachyon.json по схеме ниже. В репозитории лежит демонстрационный
+вариант с тестовыми нодами; свою подписку можно подставить на лету:
+
+    python3 scripts/make_config.py --links-file subscription.txt
+
+Списки — настоящие имена из каталога tachyon-lists.
 """
 import argparse, json, os, urllib.parse, pathlib
 
@@ -244,7 +248,28 @@ store = {
 ap = argparse.ArgumentParser(description="Генерация tachyon.json для схемы «12 корзин»")
 ap.add_argument("-o", "--out", default=None,
                 help="каталог для tachyon.json (по умолчанию <repo>/config)")
+ap.add_argument("--links-file", default=None,
+                help="файл со ссылками подписки (одна vless://... в строке, # — комментарий)")
+ap.add_argument("--session-secret", default=None,
+                help="session_secret для панели (по умолчанию плейсхолдер из репозитория)")
 args = ap.parse_args()
+
+if args.links_file:
+    links = []
+    for line in pathlib.Path(args.links_file).read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            links.append(line)
+    if not links:
+        raise SystemExit("в %s не найдено ни одной ссылки" % args.links_file)
+    for src in store["outbound_sources"]:
+        if src.get("source_type") == "proxy_links":
+            src["proxy_links"] = links
+    print("ссылок из %s: %d" % (args.links_file, len(links)))
+
+if args.session_secret:
+    store["settings"]["session_secret"] = args.session_secret
+    print("session_secret задан")
 
 out = pathlib.Path(args.out) if args.out else pathlib.Path(__file__).resolve().parent.parent / "config"
 out.mkdir(parents=True, exist_ok=True)
