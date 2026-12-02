@@ -147,9 +147,27 @@
         "action": "route",
         "rewrite_ttl": 60,
         "rule_set": [
+          "trs-ru_domains"
+        ],
+        "server": "dns-remote"
+      },
+      {
+        "action": "route",
+        "rewrite_ttl": 60,
+        "rule_set": [
           "trs-ru_domains",
           "trs-russia_inside"
         ],
+        "server": "dns-remote"
+      },
+      {
+        "action": "route",
+        "domain_suffix": [
+          "ru",
+          "su",
+          "xn--p1ai"
+        ],
+        "rewrite_ttl": 60,
         "server": "dns-remote"
       },
       {
@@ -496,7 +514,7 @@
         "🇳🇱 Amsterdam 02",
         "🇸🇪 Stockholm 01"
       ],
-      "tag": "bal-sec_acct-bal_sticky",
+      "tag": "bal-sec_acct-bal_sticky_nlse",
       "tolerance": 50,
       "type": "urltest",
       "url": "https://cp.cloudflare.com/generate_204"
@@ -541,6 +559,30 @@
       "url": "https://cp.cloudflare.com/generate_204"
     },
     {
+      "balancer": {
+        "pool_tolerance": 500,
+        "sticky_hash": [
+          "domain"
+        ]
+      },
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "sticky",
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_acct-bal_sticky",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
       "idle_timeout": "30m",
       "interrupt_exist_connections": false,
       "interval": "180s",
@@ -548,7 +590,10 @@
       "outbounds": [
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
-        "🇸🇪 Stockholm 01"
+        "🇸🇪 Stockholm 01",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇩🇪 Frankfurt 01"
       ],
       "tag": "bal-sec_acct-bal_stability",
       "tolerance": 80,
@@ -563,7 +608,10 @@
       "outbounds": [
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
-        "🇸🇪 Stockholm 01"
+        "🇸🇪 Stockholm 01",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇩🇪 Frankfurt 01"
       ],
       "tag": "bal-sec_acct-bal_fastest",
       "tolerance": 50,
@@ -575,24 +623,31 @@
       "outbounds": [
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
-        "🇸🇪 Stockholm 01"
+        "🇸🇪 Stockholm 01",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇩🇪 Frankfurt 01"
       ],
       "tag": "bal-sec_acct-bal_manual",
       "type": "selector"
     },
     {
-      "default": "bal-sec_acct-bal_sticky",
+      "default": "bal-sec_acct-bal_sticky_nlse",
       "interrupt_exist_connections": false,
       "outbounds": [
-        "bal-sec_acct-bal_sticky",
+        "bal-sec_acct-bal_sticky_nlse",
         "bal-sec_acct-bal_sticky_nl",
         "bal-sec_acct-bal_sticky_se",
+        "bal-sec_acct-bal_sticky",
         "bal-sec_acct-bal_stability",
         "bal-sec_acct-bal_fastest",
         "bal-sec_acct-bal_manual",
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
-        "🇸🇪 Stockholm 01"
+        "🇸🇪 Stockholm 01",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇩🇪 Frankfurt 01"
       ],
       "tag": "sel-sec_acct",
       "type": "selector"
@@ -613,7 +668,7 @@
         "🇳🇱 Amsterdam 02",
         "🇸🇪 Stockholm 01"
       ],
-      "tag": "bal-sec_games-bal_sticky",
+      "tag": "bal-sec_games-bal_sticky_nlse",
       "tolerance": 50,
       "type": "urltest",
       "url": "https://cp.cloudflare.com/generate_204"
@@ -658,26 +713,57 @@
       "url": "https://cp.cloudflare.com/generate_204"
     },
     {
+      "balancer": {
+        "pool_tolerance": 500,
+        "sticky_hash": [
+          "domain"
+        ]
+      },
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "sticky",
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_games-bal_sticky",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
       "interrupt_exist_connections": false,
       "outbounds": [
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
-        "🇸🇪 Stockholm 01"
+        "🇸🇪 Stockholm 01",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇩🇪 Frankfurt 01"
       ],
       "tag": "bal-sec_games-bal_manual",
       "type": "selector"
     },
     {
-      "default": "bal-sec_games-bal_sticky",
+      "default": "bal-sec_games-bal_sticky_nlse",
       "interrupt_exist_connections": false,
       "outbounds": [
-        "bal-sec_games-bal_sticky",
+        "bal-sec_games-bal_sticky_nlse",
         "bal-sec_games-bal_sticky_nl",
         "bal-sec_games-bal_sticky_se",
+        "bal-sec_games-bal_sticky",
         "bal-sec_games-bal_manual",
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
-        "🇸🇪 Stockholm 01"
+        "🇸🇪 Stockholm 01",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇩🇪 Frankfurt 01"
       ],
       "tag": "sel-sec_games",
       "type": "selector"
@@ -688,6 +774,8 @@
       "interval": "180s",
       "mode": "stability",
       "outbounds": [
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
         "🇸🇪 Stockholm 01",
@@ -704,6 +792,8 @@
       "interval": "180s",
       "mode": "least_test",
       "outbounds": [
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
         "🇸🇪 Stockholm 01",
@@ -717,6 +807,8 @@
     {
       "interrupt_exist_connections": false,
       "outbounds": [
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
         "🇸🇪 Stockholm 01",
@@ -732,6 +824,8 @@
         "bal-sec_media-bal_stability",
         "bal-sec_media-bal_fastest",
         "bal-sec_media-bal_manual",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
         "🇸🇪 Stockholm 01",
@@ -756,6 +850,24 @@
         "🇳🇱 Amsterdam 02",
         "🇸🇪 Stockholm 01"
       ],
+      "tag": "bal-sec_adult_tun-bal_stability_nlse",
+      "tolerance": 80,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "stability",
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇩🇪 Frankfurt 01"
+      ],
       "tag": "bal-sec_adult_tun-bal_stability",
       "tolerance": 80,
       "type": "urltest",
@@ -766,20 +878,27 @@
       "outbounds": [
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
-        "🇸🇪 Stockholm 01"
+        "🇸🇪 Stockholm 01",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇩🇪 Frankfurt 01"
       ],
       "tag": "bal-sec_adult_tun-bal_manual",
       "type": "selector"
     },
     {
-      "default": "bal-sec_adult_tun-bal_stability",
+      "default": "bal-sec_adult_tun-bal_stability_nlse",
       "interrupt_exist_connections": false,
       "outbounds": [
+        "bal-sec_adult_tun-bal_stability_nlse",
         "bal-sec_adult_tun-bal_stability",
         "bal-sec_adult_tun-bal_manual",
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
-        "🇸🇪 Stockholm 01"
+        "🇸🇪 Stockholm 01",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇩🇪 Frankfurt 01"
       ],
       "tag": "sel-sec_adult_tun",
       "type": "selector"
@@ -803,6 +922,24 @@
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02"
       ],
+      "tag": "bal-sec_track-bal_fastest_nl",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "least_test",
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
       "tag": "bal-sec_track-bal_fastest",
       "tolerance": 50,
       "type": "urltest",
@@ -812,19 +949,28 @@
       "interrupt_exist_connections": false,
       "outbounds": [
         "🇳🇱 Amsterdam 01",
-        "🇳🇱 Amsterdam 02"
+        "🇳🇱 Amsterdam 02",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
       ],
       "tag": "bal-sec_track-bal_manual",
       "type": "selector"
     },
     {
-      "default": "bal-sec_track-bal_fastest",
+      "default": "bal-sec_track-bal_fastest_nl",
       "interrupt_exist_connections": false,
       "outbounds": [
+        "bal-sec_track-bal_fastest_nl",
         "bal-sec_track-bal_fastest",
         "bal-sec_track-bal_manual",
         "🇳🇱 Amsterdam 01",
-        "🇳🇱 Amsterdam 02"
+        "🇳🇱 Amsterdam 02",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
       ],
       "tag": "sel-sec_track",
       "type": "selector"
@@ -841,11 +987,11 @@
       "interval": "180s",
       "mode": "stability",
       "outbounds": [
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
         "🇸🇪 Stockholm 01",
-        "🇫🇮 Helsinki 01",
-        "🇫🇮 Helsinki 02",
         "🇩🇪 Frankfurt 01"
       ],
       "tag": "bal-sec_all-bal_stability",
@@ -854,13 +1000,37 @@
       "url": "https://cp.cloudflare.com/generate_204"
     },
     {
+      "balancer": {
+        "pool_tolerance": 500,
+        "sticky_hash": [
+          "domain"
+        ]
+      },
+      "idle_timeout": "30m",
       "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "sticky",
       "outbounds": [
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
         "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_all-bal_sticky",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "interrupt_exist_connections": false,
+      "outbounds": [
         "🇫🇮 Helsinki 01",
         "🇫🇮 Helsinki 02",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
         "🇩🇪 Frankfurt 01"
       ],
       "tag": "bal-sec_all-bal_manual",
@@ -871,12 +1041,13 @@
       "interrupt_exist_connections": false,
       "outbounds": [
         "bal-sec_all-bal_stability",
+        "bal-sec_all-bal_sticky",
         "bal-sec_all-bal_manual",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
         "🇸🇪 Stockholm 01",
-        "🇫🇮 Helsinki 01",
-        "🇫🇮 Helsinki 02",
         "🇩🇪 Frankfurt 01"
       ],
       "tag": "sel-sec_all",
@@ -1073,6 +1244,14 @@
         "type": "remote",
         "update_interval": "6h",
         "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/russia_inside.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "geoip-ru",
+        "type": "remote",
+        "update_interval": "24h",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/ru.srs"
       },
       {
         "format": "binary",
@@ -1450,9 +1629,28 @@
       {
         "outbound": "direct",
         "rule_set": [
-          "trs-ru_domains",
-          "trs-russia_inside"
+          "trs-ru_domains"
         ]
+      },
+      {
+        "action": "resolve",
+        "server": "dns-remote"
+      },
+      {
+        "outbound": "direct",
+        "rule_set": [
+          "trs-ru_domains",
+          "trs-russia_inside",
+          "geoip-ru"
+        ]
+      },
+      {
+        "domain_suffix": [
+          "ru",
+          "su",
+          "xn--p1ai"
+        ],
+        "outbound": "direct"
       },
       {
         "mode": "and",
