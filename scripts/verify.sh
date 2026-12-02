@@ -54,6 +54,7 @@ fi
 
 echo
 echo "== 5. Структура: порядок секций, desync, участники корзин =="
+python3 "$ROOT/scripts/check_config.py" "$WORK/tachyon.json"
 python3 - "$WORK/tachyon.json" <<'PY'
 import json, sys
 cfg = json.load(open(sys.argv[1]))
