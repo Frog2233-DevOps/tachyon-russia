@@ -1,0 +1,11 @@
+# Кэш и временное
+*.pyc
+__pycache__/
+*.swp
+.DS_Store
+
+# Сгенерированные артефакты сборки (эталоны в checks/ — под контролем версий)
+out*.json
+nft*.txt
+plan*.json
+doctor*.json
