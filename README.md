@@ -25,6 +25,13 @@ wget -O - https://raw.githubusercontent.com/Frog2233-DevOps/tachyon-russia/dev/s
 сохранит резервную копию текущего конфига, положит новый в `/etc/tachyon/tachyon.json`
 и перезапустит сервис.
 
+Если репозиторий **приватный**, анонимный запрос к `raw.githubusercontent.com`
+получит 404 — тогда передайте токен:
+
+```sh
+TOKEN=<token> sh -c "$(wget -qO- 'https://raw.githubusercontent.com/Frog2233-DevOps/tachyon-russia/refs/heads/dev/scripts/install-router.sh?token=<token>')"
+```
+
 Полная инструкция — установка, требования к памяти, переезд с OpenClash, откат —
 в [docs/INSTALL.md](docs/INSTALL.md).
 
