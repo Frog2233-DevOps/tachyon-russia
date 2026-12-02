@@ -19,6 +19,14 @@
 
 CI не требует бинарника `tachyon` — только Python 3.11.
 
+> Готовый CI лежит в файле `docs/ci-verify.yml` — его содержимое
+> нужно положить в `.github/workflows/verify.yml`. Загрузить workflow-файл
+> автоматически нельзя: у токена GitHub App нет scope `workflow`, а GitHub
+> разрешает записывать workflow-файлы только таким токеном. Добавь вручную:
+> **Settings -> Actions -> New workflow -> Create your own workflow**, вставь содержимое
+> файла. Либо закоммить его обычным `git push` с токеном, у которого scope
+> `workflow` есть.
+
 ## Как прислать изменение
 
 1. Форкнуть репозиторий и создать ветку от `dev`.
