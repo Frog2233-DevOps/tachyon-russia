@@ -54,6 +54,7 @@ fi
 
 echo
 echo "== 5. Структура: порядок секций, desync, участники корзин =="
+python3 "$ROOT/scripts/check_config.py" "$WORK/tachyon.json"
 python3 - "$WORK/tachyon.json" <<'PY'
 import json, sys
 cfg = json.load(open(sys.argv[1]))
@@ -113,6 +114,16 @@ for d in api.openai.com www.roblox.com telegram.org youtube.com www.twitch.tv \
     | python3 -c "import json,sys,re; t=json.load(sys.stdin).get('explanation',{}).get('ru',''); m=re.search(r'попал в секцию [«\'\"](.+?)[»\'\"]', t) or re.search(r'попал в секцию ([^\'\".,]+)', t); print(m.group(1) if m else t[:70])" \
     || echo "(route_explain недоступен)"
 done
+
+echo
+echo "== 7. Карта маршрутизации =="
+python3 "$ROOT/scripts/routing_map.py" > "$WORK/map.md"
+if diff -q "$WORK/map.md" "$ROOT/docs/ROUTING-MAP.md" >/dev/null 2>&1; then
+  echo "карта: совпадает с docs/ROUTING-MAP.md"
+else
+  echo "карта: РАСХОЖДЕНИЕ — перегенерируй: python3 scripts/routing_map.py > docs/ROUTING-MAP.md"
+  diff "$ROOT/docs/ROUTING-MAP.md" "$WORK/map.md" | head -20 || true
+fi
 
 echo
 echo "ВНИМАНИЕ: route_explain — симулятор, списки он проверяет по эвристике."
