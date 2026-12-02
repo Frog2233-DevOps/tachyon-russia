@@ -59,53 +59,31 @@
   ],
   "outbound_groups": [
     {
-      "id": "grp_fi",
-      "name": "Финляндия",
-      "enabled": true,
-      "filter_mode": "mixed",
-      "include_country_flags": [
-        "FI"
-      ],
-      "exclude_name_regex": "(?i)bridge|мост|relay|lte"
-    },
-    {
       "id": "grp_nl",
-      "name": "Нидерланды",
+      "name": "Нидерланды (без LTE)",
       "enabled": true,
       "filter_mode": "mixed",
       "include_country_flags": [
         "NL"
       ],
-      "exclude_name_regex": "(?i)bridge|мост|relay|lte"
+      "exclude_name_regex": "(?i)bridge|мост|relay|lte|4g|mobile"
     },
     {
       "id": "grp_se",
-      "name": "Швеция",
+      "name": "Швеция (без LTE)",
       "enabled": true,
       "filter_mode": "mixed",
       "include_country_flags": [
         "SE"
       ],
-      "exclude_name_regex": "(?i)bridge|мост|relay|lte"
+      "exclude_name_regex": "(?i)bridge|мост|relay|lte|4g|mobile"
     },
     {
-      "id": "grp_bridges",
-      "name": "Мосты",
+      "id": "grp_all",
+      "name": "Все серверы (без LTE)",
       "enabled": true,
-      "filter_mode": "include",
-      "include_name_regex": "(?i)bridge|мост|relay"
-    },
-    {
-      "id": "grp_others",
-      "name": "Остальные",
-      "enabled": true,
-      "filter_mode": "exclude",
-      "exclude_country_flags": [
-        "FI",
-        "NL",
-        "SE"
-      ],
-      "exclude_name_regex": "(?i)bridge|мост|relay|lte"
+      "filter_mode": "mixed",
+      "exclude_name_regex": "(?i)lte|4g|mobile"
     }
   ],
   "balancers": [
@@ -144,6 +122,51 @@
       "sticky_hash": "domain",
       "include_country_flags": [
         "SE"
+      ],
+      "filter_mode": "mixed",
+      "testing_url": "https://cp.cloudflare.com/generate_204",
+      "check_interval": 180,
+      "tolerance": 50
+    },
+    {
+      "id": "bal_sticky_nlse",
+      "name": "Sticky NL+SE",
+      "enabled": true,
+      "balancer_type": "urltest",
+      "mode": "sticky",
+      "sticky_hash": "domain",
+      "include_country_flags": [
+        "NL",
+        "SE"
+      ],
+      "filter_mode": "mixed",
+      "testing_url": "https://cp.cloudflare.com/generate_204",
+      "check_interval": 180,
+      "tolerance": 50
+    },
+    {
+      "id": "bal_stability_nlse",
+      "name": "Stability NL+SE",
+      "enabled": true,
+      "balancer_type": "urltest",
+      "mode": "stability",
+      "include_country_flags": [
+        "NL",
+        "SE"
+      ],
+      "filter_mode": "mixed",
+      "testing_url": "https://cp.cloudflare.com/generate_204",
+      "check_interval": 180,
+      "tolerance": 80
+    },
+    {
+      "id": "bal_fastest_nl",
+      "name": "Fastest NL",
+      "enabled": true,
+      "balancer_type": "urltest",
+      "mode": "least_test",
+      "include_country_flags": [
+        "NL"
       ],
       "filter_mode": "mixed",
       "testing_url": "https://cp.cloudflare.com/generate_204",
@@ -265,6 +288,9 @@
       "community_lists": [
         "ru_domains",
         "russia_inside"
+      ],
+      "geoip_codes": [
+        "ru"
       ]
     },
     {
@@ -348,16 +374,18 @@
       "enabled": true,
       "action": "connection",
       "balancer_refs": [
-        "bal_sticky",
+        "bal_sticky_nlse",
         "bal_sticky_nl",
         "bal_sticky_se",
+        "bal_sticky",
         "bal_stability",
         "bal_fastest",
         "bal_manual"
       ],
       "outbound_group_refs": [
         "grp_nl",
-        "grp_se"
+        "grp_se",
+        "grp_all"
       ],
       "fail_policy": "block",
       "condition_refs": [
@@ -370,16 +398,18 @@
       "enabled": true,
       "action": "connection",
       "balancer_refs": [
-        "bal_sticky",
+        "bal_sticky_nlse",
         "bal_sticky_nl",
         "bal_sticky_se",
+        "bal_sticky",
         "bal_manual"
       ],
       "outbound_group_refs": [
         "grp_nl",
-        "grp_se"
+        "grp_se",
+        "grp_all"
       ],
-      "fail_policy": "block",
+      "fail_policy": "direct",
       "condition_refs": [
         "c_games"
       ]
@@ -395,9 +425,7 @@
         "bal_manual"
       ],
       "outbound_group_refs": [
-        "grp_nl",
-        "grp_se",
-        "grp_others"
+        "grp_all"
       ],
       "fail_policy": "direct",
       "condition_refs": [
@@ -435,12 +463,14 @@
       "enabled": true,
       "action": "connection",
       "balancer_refs": [
+        "bal_stability_nlse",
         "bal_stability",
         "bal_manual"
       ],
       "outbound_group_refs": [
         "grp_nl",
-        "grp_se"
+        "grp_se",
+        "grp_all"
       ],
       "fail_policy": "direct",
       "condition_refs": [
@@ -453,11 +483,13 @@
       "enabled": true,
       "action": "connection",
       "balancer_refs": [
+        "bal_fastest_nl",
         "bal_fastest",
         "bal_manual"
       ],
       "outbound_group_refs": [
-        "grp_nl"
+        "grp_nl",
+        "grp_all"
       ],
       "fail_policy": "direct",
       "condition_refs": [
@@ -515,14 +547,11 @@
       "match_all": true,
       "balancer_refs": [
         "bal_stability",
+        "bal_sticky",
         "bal_manual"
       ],
       "outbound_group_refs": [
-        "grp_nl",
-        "grp_se",
-        "grp_fi",
-        "grp_others",
-        "grp_bridges"
+        "grp_all"
       ],
       "fail_policy": "direct"
     }
