@@ -4,18 +4,21 @@
 #   wget -O - https://raw.githubusercontent.com/Frog2233-DevOps/tachyon-russia/dev/scripts/install-router.sh | sh
 #
 # Файл конфига тянется с GitHub, переносить его с компьютера не нужно.
-# Переменные окружения (можно задать перед запуском):
+#
+# Переменные окружения (задаются перед запуском):
 #
 #   BRANCH=dev          ветка репозитория (dev | main)
 #   REPO=owner/name     свой форк, если схема лежит в нём
+#   TOKEN=<token>       токен доступа — НУЖЕН, если репозиторий приватный
 #   DATA_DIR=/etc/tachyon
 #   TARGET=tachyon.json
 #
-# Требуется busybox wget или curl. OpenWrt: пакет wget ( busybox wget тоже умеет).
+# Требуется busybox wget или curl.
 set -u
 
 BRANCH=${BRANCH:-dev}
 REPO=${REPO:-Frog2233-DevOps/tachyon-russia}
+TOKEN=${TOKEN:-}
 DATA_DIR=${DATA_DIR:-/etc/tachyon}
 TARGET=${TARGET:-tachyon.json}
 DEST="$DATA_DIR/$TARGET"
@@ -27,20 +30,40 @@ die() { printf 'ОШИБКА: %s\n' "$*" >&2; exit 1; }
 
 [ -d "$DATA_DIR" ] || die "каталог $DATA_DIR не найден — Tachyon не установлен?"
 
-have_wget=0
-command -v wget >/dev/null 2>&1 && have_wget=1
+HAVE_WGET=0
+command -v wget >/dev/null 2>&1 && HAVE_WGET=1
 HAVE_CURL=0
 command -v curl >/dev/null 2>&1 && HAVE_CURL=1
-[ "$have_wget" = 1 ] || [ "$HAVE_CURL" = 1 ] || die "не найдены ни wget, ни curl"
+[ "$HAVE_WGET" = 1 ] || [ "$HAVE_CURL" = 1 ] || die "не найдены ни wget, ни curl"
+
+if [ -n "$TOKEN" ]; then
+  log "режим с токеном (приватный репозиторий)"
+else
+  log "режим без токена (репозиторий должен быть публичным)"
+fi
+
+with_token() {
+  # $1 — url. Токен добавляется query-параметром: его понимает и raw.githubusercontent,
+  # и busybox wget (который не умеет заголовки).
+  if [ -n "$TOKEN" ]; then
+    case "$1" in
+      *\?*) printf '%s&token=%s' "$1" "$TOKEN" ;;
+      *) printf '%s?token=%s' "$1" "$TOKEN" ;;
+    esac
+  else
+    printf '%s' "$1"
+  fi
+}
 
 fetch() {
-  # $1 — путь внутри репозитория, $2 — куда положить
+  # $1 — путь внутри репозитория, $2 — куда положить. Печатает сработавший url.
   for base in $MIRRORS; do
-    url="$base/$1"
-    if [ "$have_wget" = 1 ]; then
+    url="$(with_token "$base/$1")"
+    if [ "$HAVE_WGET" = 1 ]; then
       wget -q -T 20 -O "$2" "$url" 2>/dev/null && [ -s "$2" ] && { echo "$url"; return 0; }
     else
-      curl -fsSL --max-time 20 -o "$2" "$url" 2>/dev/null && [ -s "$2" ] && { echo "$url"; return 0; }
+      curl -fsSL --max-time 20 -H "Authorization: token $TOKEN" -o "$2" "$url" 2>/dev/null \
+        && [ -s "$2" ] && { echo "$url"; return 0; }
     fi
     rm -f "$2"
   done
@@ -51,8 +74,22 @@ log "репозиторий: $REPO, ветка: $BRANCH"
 TMP="/tmp/.tachyon-$(date '+%s').json"
 
 log "качаю config/$TARGET"
-URL=$(fetch "config/$TARGET" "$TMP") || die "не удалось скачать конфиг ни с одного зеркала"
-log "скачано с: $URL"
+URL=$(fetch "config/$TARGET" "$TMP") || {
+  cat >&2 <<'TXT'
+НЕ УДАЛОСЬ скачать конфиг ни с одного зеркала. Возможные причины:
+
+  1. Репозиторий приватный. raw.githubusercontent.com на приватный репозиторий
+     без авторизации отдаёт 404. Что делать:
+       - сделать репозиторий публичным:
+         Settings -> Danger Zone -> Change visibility -> Public;
+       - или передать токен:
+         TOKEN=<ваш_токен> sh install-router.sh
+  2. Такого файла нет в ветке (BRANCH).
+  3. Нет доступа в интернет или все зеркала недоступны.
+TXT
+  exit 1
+}
+log "скачано с: $(printf '%s' "$URL" | sed 's/token=[^&]*/token=***/')"
 
 head -c 1 "$TMP" | grep -q '{' || die "скачалось не JSON (проверь зеркала)"
 [ "$(wc -c < "$TMP")" -gt 1000 ] || die "файл подозрительно маленький"
