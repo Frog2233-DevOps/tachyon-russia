@@ -115,5 +115,15 @@ for d in api.openai.com www.roblox.com telegram.org youtube.com www.twitch.tv \
 done
 
 echo
+echo "== 7. Карта маршрутизации =="
+python3 "$ROOT/scripts/routing_map.py" > "$WORK/map.md"
+if diff -q "$WORK/map.md" "$ROOT/docs/ROUTING-MAP.md" >/dev/null 2>&1; then
+  echo "карта: совпадает с docs/ROUTING-MAP.md"
+else
+  echo "карта: РАСХОЖДЕНИЕ — перегенерируй: python3 scripts/routing_map.py > docs/ROUTING-MAP.md"
+  diff "$ROOT/docs/ROUTING-MAP.md" "$WORK/map.md" | head -20 || true
+fi
+
+echo
 echo "ВНИМАНИЕ: route_explain — симулятор, списки он проверяет по эвристике."
 echo "Списки проверяются на живом ядре: POST /tachyon/route-check"
