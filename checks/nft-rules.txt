@@ -1,0 +1,133 @@
+table inet TachyonTable
+delete table inet TachyonTable
+table inet TachyonTable {
+    set localv4 {
+        type ipv4_addr
+        flags interval
+        elements = {
+            0.0.0.0/8,
+            10.0.0.0/8,
+            100.64.0.0/10,
+            127.0.0.0/8,
+            169.254.0.0/16,
+            172.16.0.0/12,
+            192.168.0.0/16,
+            224.0.0.0/4,
+            240.0.0.0/4
+        }
+    }
+    set localv6 {
+        type ipv6_addr
+        flags interval
+        elements = {
+            ::1/128,
+            64:ff9b::/96,
+            100::/64,
+            2001:db8::/32,
+            fc00::/7,
+            fe80::/10,
+            ff00::/8
+        }
+    }
+    chain webrtc_filter {
+        iifname { "tailscale0", "fptn0" } return
+        iifname "tun-fptn*" return
+        meta mark & 0x10000000 == 0x10000000 return
+        meta mark & 0x40000000 == 0x40000000 return
+        meta mark & 0x00340000 != 0 return
+        meta mark & 0x00080000 != 0 return
+        meta mark & 0x00ff0000 == 0x00300000 return
+        udp dport { 3478, 5349, 19302 } reject
+    }
+    chain dns_redirect {
+        type nat hook prerouting priority -100; policy accept;
+        iifname { "tailscale0", "fptn0" } return
+        iifname "tun-fptn*" return
+        iifname "lo" return
+        iifname != { "br-lan", "lo" } return
+        tcp dport 53 redirect to :53 comment "tachyon-dns-intercept"
+        udp dport 53 redirect to :53 comment "tachyon-dns-intercept"
+    }
+    chain prerouting {
+        type filter hook prerouting priority -90; policy accept;
+        iifname { "fptn0" } return
+        iifname "tun-fptn*" return
+        iifname "tailscale0" meta nfproto ipv4 ip daddr != 198.18.0.0/15 return
+        iifname "tailscale0" meta nfproto ipv6 return
+        iifname "lo" meta mark & 0x10000000 == 0 return
+        iifname != { "br-lan", "tailscale0", "lo" } return
+        iifname { "br-lan" } ct direction reply counter return comment "tachyon-inbound-reply"
+        meta mark & 0x40000000 == 0x40000000 return
+        meta nfproto ipv4 ip daddr != 198.18.0.0/15 meta mark & 0x00340000 != 0 return
+        meta nfproto ipv6 meta mark & 0x00340000 != 0 return
+        meta mark & 0x00080000 != 0 return
+        meta mark & 0x00ff0000 == 0x00300000 return
+        ct status dnat return comment "tachyon-dnat-bypass"
+        ip daddr != 198.18.0.0/15 ip daddr { 127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 224.0.0.0/4, 255.255.255.255 } return comment "tachyon-lan-bypass"
+        fib daddr type local return comment "tachyon-local-bypass"
+        jump webrtc_filter
+        meta l4proto { tcp, udp } th dport 853 reject with icmpx type port-unreachable comment "tachyon-dns-intercept"
+        ip daddr { 1.1.1.1, 1.0.0.1, 8.8.8.8, 8.8.4.4, 9.9.9.9 } tcp dport { 443, 853 } reject
+        ip daddr != 198.18.0.0/15 ip daddr @localv4 return
+        icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem } return
+        ip6 daddr @localv6 return
+        meta nfproto ipv6 meta l4proto { tcp, udp } th dport { 53, 853 } reject with icmpx type admin-prohibited
+        ip6 daddr { 2606:4700:4700::1111, 2606:4700:4700::1001, 2001:4860:4860::8888, 2001:4860:4860::8844, 2620:fe::fe, 2620:fe::9 } tcp dport { 443, 853 } reject with icmpx type admin-prohibited
+        meta nfproto ipv6 reject with icmpx type admin-prohibited
+        ip daddr 198.18.0.0/15 meta l4proto { tcp, udp } tproxy ip to 127.0.0.1:1602 meta mark set 0x04000000 counter accept
+        meta l4proto { tcp, udp } tproxy ip to 127.0.0.1:1602 meta mark set 0x04000000 counter accept
+    }
+    chain mangle_output {
+        type route hook output priority mangle; policy accept;
+        oifname { "tailscale0", "fptn0" } return
+        oifname "tun-fptn*" return
+        meta skgid 65533 return
+        meta mark & 0x40000000 == 0x40000000 return
+        meta mark & 0x14000000 != 0 return
+        meta mark & 0x00340000 != 0 return
+        meta mark & 0x00080000 != 0 return
+        meta mark & 0x00ff0000 == 0x00300000 return
+        ct direction reply return
+        ct status dnat return
+        fib daddr type local return
+        udp dport { 3478, 5349, 19302 } reject
+        meta l4proto { tcp, udp } th dport 853 reject with icmpx type port-unreachable comment "tachyon-dns-intercept"
+        ip daddr { 1.1.1.1, 1.0.0.1, 8.8.8.8, 8.8.4.4, 9.9.9.9 } tcp dport { 443, 853 } reject
+        ip daddr 198.18.0.0/15 meta l4proto { tcp, udp } meta mark set 0x10000000 counter accept
+        oifname "lo" return
+        ip daddr @localv4 return
+        icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem } return
+        ip6 daddr @localv6 return
+        meta nfproto ipv6 reject with icmpx type admin-prohibited
+    }
+    chain webrtc_forward {
+        type filter hook forward priority filter; policy accept;
+        oifname { "tailscale0", "fptn0" } return
+        oifname "tun-fptn*" return
+        jump webrtc_filter
+    }
+    chain fail_closed_forward {
+        type filter hook forward priority -200; policy accept;
+        iifname { "br-lan" } meta mark & 0x04000000 == 0x04000000 counter drop comment "tachyon-fail-closed-forward"
+    }
+    chain lan_ipv6_guard_in {
+        type filter hook input priority filter; policy accept;
+        iifname { "br-lan" } icmpv6 type nd-router-solicit drop
+        iifname { "br-lan" } udp sport 546 udp dport 547 drop
+    }
+    chain lan_ipv6_guard_out {
+        type filter hook output priority filter; policy accept;
+        oifname { "br-lan" } icmpv6 type nd-router-advert drop
+        oifname { "br-lan" } udp sport 547 udp dport 546 drop
+    }
+    chain ipv6_forward_guard {
+        type filter hook forward priority filter; policy accept;
+        iifname { "br-lan" } icmpv6 type nd-router-solicit drop
+        oifname { "br-lan" } icmpv6 type nd-router-advert drop
+        iifname { "br-lan" } udp sport 546 udp dport 547 drop
+        oifname { "br-lan" } udp sport 547 udp dport 546 drop
+        icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem } return
+        ip6 daddr @localv6 return
+        meta nfproto ipv6 reject with icmpx type admin-prohibited
+    }
+}
