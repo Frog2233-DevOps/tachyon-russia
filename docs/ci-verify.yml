@@ -1,0 +1,30 @@
+name: verify
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Генерация совпадает с закоммиченным конфигом
+        run: |
+          python3 scripts/make_config.py -o /tmp/generated
+          diff -u config/tachyon.json /tmp/generated/tachyon.json
+
+      - name: Структурная проверка конфига
+        run: python3 scripts/check_config.py
+
+      - name: Карта маршрутизации актуальна
+        run: |
+          python3 scripts/routing_map.py > /tmp/map.md
+          diff -u docs/ROUTING-MAP.md /tmp/map.md
