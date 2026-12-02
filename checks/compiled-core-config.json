@@ -1,0 +1,1512 @@
+{
+  "dns": {
+    "final": "dns-remote",
+    "reverse_mapping": true,
+    "rules": [
+      {
+        "action": "route",
+        "mode": "and",
+        "rules": [
+          {
+            "inbound": [
+              "dns-in"
+            ],
+            "invert": true
+          },
+          {
+            "domain_suffix": [
+              "lan",
+              "local",
+              "internal",
+              "home.arpa",
+              "localdomain"
+            ]
+          }
+        ],
+        "server": "dnsmasq-server",
+        "type": "logical"
+      },
+      {
+        "action": "route",
+        "domain": [
+          "fi1.example.com",
+          "fi2.example.com",
+          "nl1.example.com",
+          "nl2.example.com",
+          "se1.example.com",
+          "de1.example.com"
+        ],
+        "query_type": [
+          "A"
+        ],
+        "server": "dns-bootstrap"
+      },
+      {
+        "action": "predefined",
+        "query_type": [
+          "HTTPS",
+          "SVCB"
+        ],
+        "rcode": "NOERROR"
+      },
+      {
+        "action": "reject",
+        "domain": [
+          "use-application-dns.net"
+        ],
+        "domain_suffix": [
+          ".use-application-dns.net"
+        ]
+      },
+      {
+        "action": "predefined",
+        "domain_suffix": [
+          "dns.google",
+          "dns.google.com",
+          "cloudflare-dns.com",
+          "one.one.one.one",
+          "cloudflare-gateway.com",
+          "dns.quad9.net",
+          "quad9.net",
+          "doh.opendns.com",
+          "dns.umbrella.com",
+          "dns.adguard.com",
+          "dns.adguard-dns.com",
+          "adguard-dns.com",
+          "dns.nextdns.io",
+          "doh.cleanbrowsing.org",
+          "doh.mullvad.net",
+          "dns.mullvad.net",
+          "dns.controld.com",
+          "freedns.controld.com",
+          "dot.dns.yandex.net",
+          "doh.libredns.gr",
+          "dns1.nextdns.io",
+          "dns2.nextdns.io",
+          "dns.comss.one",
+          "router.comss.one",
+          "dns.sb",
+          "doh.sb",
+          "dns0.eu",
+          "dns.alidns.com",
+          "doh.pub",
+          "dot.pub",
+          "doh.360.cn",
+          "doh.applied-privacy.net",
+          "dns.digitale-gesellschaft.ch",
+          "dns.switch.ch",
+          "doh.ffmuc.net",
+          "dns.njal.la",
+          "doh.xfinity.com",
+          "dns.twnic.tw",
+          "use-application-dns.net",
+          "mask.icloud.com",
+          "mask-h2.icloud.com"
+        ],
+        "rcode": "NXDOMAIN"
+      },
+      {
+        "action": "predefined",
+        "query_type": [
+          "AAAA"
+        ],
+        "rcode": "NOERROR"
+      },
+      {
+        "action": "route",
+        "domain": [
+          "cdn.discordapp.com",
+          "discordapp.com",
+          "images-ext-1.discordapp.net",
+          "images-ext-2.discordapp.net",
+          "media.discordapp.net"
+        ],
+        "server": "dns-custom-hosts"
+      },
+      {
+        "action": "route",
+        "domain_suffix": [
+          "dns.msftncsi.com",
+          "www.msftncsi.com",
+          "www.msftconnecttest.com",
+          "ipv6.msftconnecttest.com",
+          "ipv6.msftncsi.com",
+          "network-test.debian.org",
+          "nmcheck.gnome.org",
+          "detectportal.firefox.com",
+          "captive.apple.com",
+          "connectivitycheck.gstatic.com",
+          "connectivitycheck.android.com",
+          "clients3.google.com",
+          "resolver1.opendns.com"
+        ],
+        "rewrite_ttl": 60,
+        "server": "dns-remote"
+      },
+      {
+        "action": "route",
+        "rewrite_ttl": 60,
+        "rule_set": [
+          "trs-ru_domains",
+          "trs-russia_inside"
+        ],
+        "server": "dns-remote"
+      },
+      {
+        "action": "route",
+        "query_type": [
+          "A"
+        ],
+        "rewrite_ttl": 60,
+        "server": "dns-fakeip"
+      }
+    ],
+    "servers": [
+      {
+        "server": "77.88.8.8",
+        "server_port": 53,
+        "tag": "dns-bootstrap-1",
+        "type": "udp"
+      },
+      {
+        "server": "1.1.1.1",
+        "server_port": 53,
+        "tag": "dns-bootstrap-2",
+        "type": "udp"
+      },
+      {
+        "error_ttl": "30s",
+        "mode": "parallel",
+        "servers": [
+          "dns-bootstrap-1",
+          "dns-bootstrap-2"
+        ],
+        "tag": "dns-bootstrap",
+        "timeout": "3s",
+        "type": "group"
+      },
+      {
+        "server": "77.88.8.8",
+        "server_port": 53,
+        "tag": "dns-remote-1",
+        "type": "udp"
+      },
+      {
+        "server": "77.88.8.1",
+        "server_port": 53,
+        "tag": "dns-remote-2",
+        "type": "udp"
+      },
+      {
+        "server": "9.9.9.9",
+        "server_port": 53,
+        "tag": "dns-remote-3",
+        "type": "udp"
+      },
+      {
+        "error_ttl": "30s",
+        "mode": "stable",
+        "servers": [
+          "dns-remote-1",
+          "dns-remote-2",
+          "dns-remote-3",
+          "dns-bootstrap"
+        ],
+        "tag": "dns-remote",
+        "timeout": "8s",
+        "type": "group"
+      },
+      {
+        "inet4_range": "198.18.0.0/15",
+        "tag": "dns-fakeip",
+        "type": "fakeip"
+      },
+      {
+        "predefined": {
+          "cdn.discordapp.com": [
+            "162.159.135.233"
+          ],
+          "discordapp.com": [
+            "162.159.134.233"
+          ],
+          "images-ext-1.discordapp.net": [
+            "162.159.136.232"
+          ],
+          "images-ext-2.discordapp.net": [
+            "162.159.137.232"
+          ],
+          "media.discordapp.net": [
+            "162.159.135.232"
+          ]
+        },
+        "tag": "dns-custom-hosts",
+        "type": "hosts"
+      },
+      {
+        "server": "127.0.0.1",
+        "server_port": 53,
+        "tag": "dnsmasq-server",
+        "type": "udp"
+      }
+    ],
+    "strategy": "ipv4_only"
+  },
+  "endpoints": [],
+  "experimental": {
+    "cache_file": {
+      "enabled": true,
+      "path": "/tmp/tachyon-core/cache.db",
+      "store_fakeip": true
+    },
+    "clash_api": {
+      "external_controller": "0.0.0.0:9090",
+      "external_ui": "ui",
+      "secret": "testsecret"
+    }
+  },
+  "http_clients": [
+    {
+      "detour": "direct",
+      "tag": "tachyon-download-direct"
+    }
+  ],
+  "inbounds": [
+    {
+      "listen": "0.0.0.0",
+      "listen_port": 1602,
+      "tag": "tproxy-in",
+      "tcp_fast_open": true,
+      "type": "tproxy",
+      "udp_fragment": true
+    },
+    {
+      "listen": "127.0.0.42",
+      "listen_port": 53,
+      "tag": "dns-in",
+      "type": "direct"
+    },
+    {
+      "listen": "127.0.0.1",
+      "listen_port": 4534,
+      "tag": "service-mixed-in",
+      "type": "mixed"
+    },
+    {
+      "listen": "127.0.0.1",
+      "listen_port": 4536,
+      "tag": "diag-proxy-in",
+      "type": "mixed"
+    }
+  ],
+  "log": {
+    "level": "warn",
+    "timestamp": true
+  },
+  "outbounds": [
+    {
+      "domain_resolver": "dns-bootstrap",
+      "server": "fi1.example.com",
+      "server_port": 443,
+      "tag": "🇫🇮 Helsinki 01",
+      "tls": {
+        "enabled": true,
+        "reality": {
+          "enabled": true,
+          "public_key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+          "short_id": "0000"
+        },
+        "server_name": "example.com",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        }
+      },
+      "transport": {
+        "service_name": "grpc",
+        "type": "grpc"
+      },
+      "type": "vless",
+      "uuid": "11111111-2222-3333-4444-555555555555"
+    },
+    {
+      "domain_resolver": "dns-bootstrap",
+      "server": "fi2.example.com",
+      "server_port": 443,
+      "tag": "🇫🇮 Helsinki 02",
+      "tls": {
+        "enabled": true,
+        "reality": {
+          "enabled": true,
+          "public_key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+          "short_id": "0000"
+        },
+        "server_name": "example.com",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        }
+      },
+      "transport": {
+        "service_name": "grpc",
+        "type": "grpc"
+      },
+      "type": "vless",
+      "uuid": "11111111-2222-3333-4444-555555555555"
+    },
+    {
+      "domain_resolver": "dns-bootstrap",
+      "server": "nl1.example.com",
+      "server_port": 443,
+      "tag": "🇳🇱 Amsterdam 01",
+      "tls": {
+        "enabled": true,
+        "reality": {
+          "enabled": true,
+          "public_key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+          "short_id": "0000"
+        },
+        "server_name": "example.com",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        }
+      },
+      "transport": {
+        "service_name": "grpc",
+        "type": "grpc"
+      },
+      "type": "vless",
+      "uuid": "11111111-2222-3333-4444-555555555555"
+    },
+    {
+      "domain_resolver": "dns-bootstrap",
+      "server": "nl2.example.com",
+      "server_port": 443,
+      "tag": "🇳🇱 Amsterdam 02",
+      "tls": {
+        "enabled": true,
+        "reality": {
+          "enabled": true,
+          "public_key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+          "short_id": "0000"
+        },
+        "server_name": "example.com",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        }
+      },
+      "transport": {
+        "service_name": "grpc",
+        "type": "grpc"
+      },
+      "type": "vless",
+      "uuid": "11111111-2222-3333-4444-555555555555"
+    },
+    {
+      "domain_resolver": "dns-bootstrap",
+      "server": "se1.example.com",
+      "server_port": 443,
+      "tag": "🇸🇪 Stockholm 01",
+      "tls": {
+        "enabled": true,
+        "reality": {
+          "enabled": true,
+          "public_key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+          "short_id": "0000"
+        },
+        "server_name": "example.com",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        }
+      },
+      "transport": {
+        "service_name": "grpc",
+        "type": "grpc"
+      },
+      "type": "vless",
+      "uuid": "11111111-2222-3333-4444-555555555555"
+    },
+    {
+      "domain_resolver": "dns-bootstrap",
+      "server": "de1.example.com",
+      "server_port": 443,
+      "tag": "🇩🇪 Frankfurt 01",
+      "tls": {
+        "enabled": true,
+        "reality": {
+          "enabled": true,
+          "public_key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+          "short_id": "0000"
+        },
+        "server_name": "example.com",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        }
+      },
+      "transport": {
+        "service_name": "grpc",
+        "type": "grpc"
+      },
+      "type": "vless",
+      "uuid": "11111111-2222-3333-4444-555555555555"
+    },
+    {
+      "preset": "auto",
+      "tag": "adaptive-desync-default",
+      "type": "desync"
+    },
+    {
+      "mode": "none",
+      "tag": "desync-sec-sec_disc_udp",
+      "type": "desync",
+      "udp_fake": true,
+      "udp_fake_payload": "0x000100502112a4425a4b4b7568477865706e64300006000951427a503a746e576b000000c0570004000003e7802a0008b6bcef7bb3f7289800250000002400046e001eff00080014aa4f94f91ff5cebedfec9e66add3dd9bb795ed6e802800042b1fb635",
+      "udp_keep_socket": true,
+      "udp_out_range": "1-3",
+      "udp_repeats": 5
+    },
+    {
+      "preset": "multi_disorder",
+      "tag": "desync-sec-sec_disc",
+      "type": "desync",
+      "udp_fake": true
+    },
+    {
+      "preset": "auto",
+      "tag": "desync-sec-sec_yt_tw",
+      "type": "desync",
+      "udp_fake": true
+    },
+    {
+      "balancer": {
+        "pool_tolerance": 500,
+        "sticky_hash": [
+          "domain"
+        ]
+      },
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "sticky",
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01"
+      ],
+      "tag": "bal-sec_acct-bal_sticky",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "balancer": {
+        "pool_tolerance": 500,
+        "sticky_hash": [
+          "domain"
+        ]
+      },
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "sticky",
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02"
+      ],
+      "tag": "bal-sec_acct-bal_sticky_nl",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "balancer": {
+        "pool_tolerance": 500,
+        "sticky_hash": [
+          "domain"
+        ]
+      },
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "sticky",
+      "outbounds": [
+        "🇸🇪 Stockholm 01"
+      ],
+      "tag": "bal-sec_acct-bal_sticky_se",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "stability",
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01"
+      ],
+      "tag": "bal-sec_acct-bal_stability",
+      "tolerance": 80,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "least_test",
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01"
+      ],
+      "tag": "bal-sec_acct-bal_fastest",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01"
+      ],
+      "tag": "bal-sec_acct-bal_manual",
+      "type": "selector"
+    },
+    {
+      "default": "bal-sec_acct-bal_sticky",
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "bal-sec_acct-bal_sticky",
+        "bal-sec_acct-bal_sticky_nl",
+        "bal-sec_acct-bal_sticky_se",
+        "bal-sec_acct-bal_stability",
+        "bal-sec_acct-bal_fastest",
+        "bal-sec_acct-bal_manual",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01"
+      ],
+      "tag": "sel-sec_acct",
+      "type": "selector"
+    },
+    {
+      "balancer": {
+        "pool_tolerance": 500,
+        "sticky_hash": [
+          "domain"
+        ]
+      },
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "sticky",
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01"
+      ],
+      "tag": "bal-sec_games-bal_sticky",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "balancer": {
+        "pool_tolerance": 500,
+        "sticky_hash": [
+          "domain"
+        ]
+      },
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "sticky",
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02"
+      ],
+      "tag": "bal-sec_games-bal_sticky_nl",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "balancer": {
+        "pool_tolerance": 500,
+        "sticky_hash": [
+          "domain"
+        ]
+      },
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "sticky",
+      "outbounds": [
+        "🇸🇪 Stockholm 01"
+      ],
+      "tag": "bal-sec_games-bal_sticky_se",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01"
+      ],
+      "tag": "bal-sec_games-bal_manual",
+      "type": "selector"
+    },
+    {
+      "default": "bal-sec_games-bal_sticky",
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "bal-sec_games-bal_sticky",
+        "bal-sec_games-bal_sticky_nl",
+        "bal-sec_games-bal_sticky_se",
+        "bal-sec_games-bal_manual",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01"
+      ],
+      "tag": "sel-sec_games",
+      "type": "selector"
+    },
+    {
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "stability",
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_media-bal_stability",
+      "tolerance": 80,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "least_test",
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_media-bal_fastest",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_media-bal_manual",
+      "type": "selector"
+    },
+    {
+      "default": "bal-sec_media-bal_stability",
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "bal-sec_media-bal_stability",
+        "bal-sec_media-bal_fastest",
+        "bal-sec_media-bal_manual",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "sel-sec_media",
+      "type": "selector"
+    },
+    {
+      "preset": "multi_disorder",
+      "tag": "desync-sec-sec_adult_desync",
+      "type": "desync",
+      "udp_fake": true
+    },
+    {
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "stability",
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01"
+      ],
+      "tag": "bal-sec_adult_tun-bal_stability",
+      "tolerance": 80,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01"
+      ],
+      "tag": "bal-sec_adult_tun-bal_manual",
+      "type": "selector"
+    },
+    {
+      "default": "bal-sec_adult_tun-bal_stability",
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "bal-sec_adult_tun-bal_stability",
+        "bal-sec_adult_tun-bal_manual",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01"
+      ],
+      "tag": "sel-sec_adult_tun",
+      "type": "selector"
+    },
+    {
+      "default": "desync-sec-sec_adult_desync",
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "desync-sec-sec_adult_desync",
+        "sel-sec_adult_tun"
+      ],
+      "tag": "sel-sec_adult",
+      "type": "selector"
+    },
+    {
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "least_test",
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02"
+      ],
+      "tag": "bal-sec_track-bal_fastest",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02"
+      ],
+      "tag": "bal-sec_track-bal_manual",
+      "type": "selector"
+    },
+    {
+      "default": "bal-sec_track-bal_fastest",
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "bal-sec_track-bal_fastest",
+        "bal-sec_track-bal_manual",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02"
+      ],
+      "tag": "sel-sec_track",
+      "type": "selector"
+    },
+    {
+      "preset": "auto",
+      "tag": "desync-sec-sec_cdn",
+      "type": "desync",
+      "udp_fake": true
+    },
+    {
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "stability",
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_all-bal_stability",
+      "tolerance": 80,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_all-bal_manual",
+      "type": "selector"
+    },
+    {
+      "default": "bal-sec_all-bal_stability",
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "bal-sec_all-bal_stability",
+        "bal-sec_all-bal_manual",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "sel-sec_all",
+      "type": "selector"
+    },
+    {
+      "tag": "direct",
+      "type": "direct"
+    },
+    {
+      "tag": "block",
+      "type": "block"
+    }
+  ],
+  "route": {
+    "auto_detect_interface": true,
+    "default_domain_resolver": "dns-remote",
+    "default_http_client": "tachyon-download-direct",
+    "default_mark": 1073741824,
+    "final": "direct",
+    "rule_set": [
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-discord",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/discord.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-youtube",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/youtube.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-youtube_images",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/youtube_images.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-twitch",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/twitch.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-twitch_ads",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/twitch_ads.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-ai_all",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/ai_all.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-roblox",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/roblox.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-telegram",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/telegram.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-games_all",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/games_all.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-blizzard",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/blizzard.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-riot",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/riot.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-warthunder",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/warthunder.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-gog",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/gog.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-spotify",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/spotify.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-soundcloud",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/soundcloud.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-netflix",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/netflix.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-podcasts_radio",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/podcasts_radio.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-hdrezka",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/hdrezka.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-anime",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/anime.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-rutracker_lampa",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/rutracker_lampa.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-ru_domains",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/ru_domains.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-russia_inside",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/russia_inside.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-cloudflare",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/cloudflare.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-cloudfront",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/cloudfront.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-fastly",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/fastly.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-ads_hagezi_pro",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/ads_hagezi_pro.trs"
+      },
+      {
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "tag": "trs-telemetry_mobile_block",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/telemetry_mobile_block.trs"
+      }
+    ],
+    "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "action": "hijack-dns",
+        "inbound": [
+          "dns-in"
+        ]
+      },
+      {
+        "action": "reject",
+        "inbound": [
+          "tproxy-in"
+        ],
+        "ip_cidr": [
+          "1.1.1.1/32",
+          "1.0.0.1/32",
+          "8.8.8.8/32",
+          "8.8.4.4/32",
+          "9.9.9.9/32",
+          "149.112.112.112/32",
+          "77.88.8.8/32",
+          "77.88.8.1/32",
+          "94.140.14.14/32",
+          "94.140.15.15/32"
+        ],
+        "network": "tcp",
+        "port": [
+          443,
+          853
+        ]
+      },
+      {
+        "inbound": [
+          "diag-proxy-in"
+        ],
+        "outbound": "sel-sec_acct"
+      },
+      {
+        "network": "udp",
+        "outbound": "desync-sec-sec_disc_udp",
+        "port_range": [
+          "19294:19344",
+          "50000:50100"
+        ]
+      },
+      {
+        "action": "resolve",
+        "domain": [
+          "media.discordapp.net",
+          "images-ext-1.discordapp.net",
+          "images-ext-2.discordapp.net",
+          "cdn.discordapp.com",
+          "discordapp.com"
+        ],
+        "server": "dns-custom-hosts"
+      },
+      {
+        "domain": [
+          "media.discordapp.net",
+          "images-ext-1.discordapp.net",
+          "images-ext-2.discordapp.net",
+          "cdn.discordapp.com",
+          "discordapp.com"
+        ],
+        "outbound": "desync-sec-sec_disc"
+      },
+      {
+        "ip_cidr": [
+          "162.159.135.232/32",
+          "162.159.136.232/32",
+          "162.159.137.232/32",
+          "162.159.135.233/32",
+          "162.159.134.233/32"
+        ],
+        "outbound": "desync-sec-sec_disc"
+      },
+      {
+        "action": "resolve",
+        "rule_set": [
+          "trs-discord"
+        ],
+        "server": "dns-remote"
+      },
+      {
+        "outbound": "desync-sec-sec_disc",
+        "rule_set": [
+          "trs-discord"
+        ]
+      },
+      {
+        "ip_cidr": [
+          "162.159.128.0/20"
+        ],
+        "outbound": "desync-sec-sec_disc"
+      },
+      {
+        "ip_cidr": [
+          "104.16.0.0/12",
+          "162.158.0.0/15",
+          "172.64.0.0/13"
+        ],
+        "network": "udp",
+        "outbound": "desync-sec-sec_disc",
+        "port_range": [
+          "443:443",
+          "5000:5020",
+          "3478:3478",
+          "19294:19344",
+          "50000:65535"
+        ]
+      },
+      {
+        "ip_cidr": [
+          "104.16.0.0/12",
+          "162.158.0.0/15",
+          "172.64.0.0/13"
+        ],
+        "network": "tcp",
+        "outbound": "desync-sec-sec_disc",
+        "port_range": [
+          "443:443",
+          "1080:1080",
+          "2053:2053",
+          "2083:2083",
+          "2087:2087",
+          "2096:2096",
+          "8443:8443"
+        ]
+      },
+      {
+        "action": "resolve",
+        "rule_set": [
+          "trs-youtube",
+          "trs-youtube_images",
+          "trs-twitch",
+          "trs-twitch_ads"
+        ],
+        "server": "dns-remote"
+      },
+      {
+        "outbound": "desync-sec-sec_yt_tw",
+        "rule_set": [
+          "trs-youtube",
+          "trs-youtube_images",
+          "trs-twitch",
+          "trs-twitch_ads"
+        ]
+      },
+      {
+        "action": "reject",
+        "mode": "and",
+        "rules": [
+          {
+            "rule_set": [
+              "trs-ai_all",
+              "trs-roblox",
+              "trs-telegram"
+            ]
+          },
+          {
+            "network": "udp",
+            "port": [
+              443
+            ]
+          }
+        ],
+        "type": "logical"
+      },
+      {
+        "outbound": "sel-sec_acct",
+        "rule_set": [
+          "trs-ai_all",
+          "trs-roblox",
+          "trs-telegram"
+        ]
+      },
+      {
+        "action": "reject",
+        "mode": "and",
+        "rules": [
+          {
+            "ip_cidr": [
+              "5.28.192.0/18",
+              "91.105.192.0/23",
+              "91.108.4.0/22",
+              "91.108.8.0/21",
+              "91.108.16.0/21",
+              "91.108.56.0/22",
+              "95.161.64.0/20",
+              "149.154.160.0/20",
+              "185.76.151.0/24",
+              "194.221.0.0/16"
+            ]
+          },
+          {
+            "network": "udp",
+            "port": [
+              443
+            ]
+          }
+        ],
+        "type": "logical"
+      },
+      {
+        "ip_cidr": [
+          "5.28.192.0/18",
+          "91.105.192.0/23",
+          "91.108.4.0/22",
+          "91.108.8.0/21",
+          "91.108.16.0/21",
+          "91.108.56.0/22",
+          "95.161.64.0/20",
+          "149.154.160.0/20",
+          "185.76.151.0/24",
+          "194.221.0.0/16"
+        ],
+        "outbound": "sel-sec_acct"
+      },
+      {
+        "action": "reject",
+        "mode": "and",
+        "rules": [
+          {
+            "rule_set": [
+              "trs-games_all",
+              "trs-blizzard",
+              "trs-riot",
+              "trs-warthunder",
+              "trs-gog"
+            ]
+          },
+          {
+            "network": "udp",
+            "port": [
+              443
+            ]
+          }
+        ],
+        "type": "logical"
+      },
+      {
+        "outbound": "sel-sec_games",
+        "rule_set": [
+          "trs-games_all",
+          "trs-blizzard",
+          "trs-riot",
+          "trs-warthunder",
+          "trs-gog"
+        ]
+      },
+      {
+        "action": "reject",
+        "mode": "and",
+        "rules": [
+          {
+            "rule_set": [
+              "trs-spotify",
+              "trs-soundcloud",
+              "trs-netflix",
+              "trs-podcasts_radio"
+            ]
+          },
+          {
+            "network": "udp",
+            "port": [
+              443
+            ]
+          }
+        ],
+        "type": "logical"
+      },
+      {
+        "outbound": "sel-sec_media",
+        "rule_set": [
+          "trs-spotify",
+          "trs-soundcloud",
+          "trs-netflix",
+          "trs-podcasts_radio"
+        ]
+      },
+      {
+        "action": "reject",
+        "mode": "and",
+        "rules": [
+          {
+            "rule_set": [
+              "trs-hdrezka",
+              "trs-anime"
+            ]
+          },
+          {
+            "network": "udp",
+            "port": [
+              443
+            ]
+          }
+        ],
+        "type": "logical"
+      },
+      {
+        "outbound": "sel-sec_adult",
+        "rule_set": [
+          "trs-hdrezka",
+          "trs-anime"
+        ]
+      },
+      {
+        "action": "reject",
+        "mode": "and",
+        "rules": [
+          {
+            "rule_set": [
+              "trs-rutracker_lampa"
+            ]
+          },
+          {
+            "network": "udp",
+            "port": [
+              443
+            ]
+          }
+        ],
+        "type": "logical"
+      },
+      {
+        "outbound": "sel-sec_track",
+        "rule_set": [
+          "trs-rutracker_lampa"
+        ]
+      },
+      {
+        "outbound": "direct",
+        "rule_set": [
+          "trs-ru_domains",
+          "trs-russia_inside"
+        ]
+      },
+      {
+        "mode": "and",
+        "outbound": "direct",
+        "rules": [
+          {
+            "protocol": [
+              "bittorrent"
+            ]
+          },
+          {
+            "invert": true,
+            "port": [
+              22,
+              3389
+            ]
+          }
+        ],
+        "type": "logical"
+      },
+      {
+        "action": "resolve",
+        "rule_set": [
+          "trs-cloudflare",
+          "trs-cloudfront",
+          "trs-fastly"
+        ],
+        "server": "dns-remote"
+      },
+      {
+        "outbound": "desync-sec-sec_cdn",
+        "rule_set": [
+          "trs-cloudflare",
+          "trs-cloudfront",
+          "trs-fastly"
+        ]
+      },
+      {
+        "outbound": "block",
+        "rule_set": [
+          "trs-ads_hagezi_pro",
+          "trs-telemetry_mobile_block"
+        ]
+      },
+      {
+        "action": "reject",
+        "network": "udp",
+        "port": [
+          443
+        ]
+      },
+      {
+        "outbound": "sel-sec_all"
+      }
+    ]
+  }
+}
