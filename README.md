@@ -11,10 +11,12 @@ YouTube/Discord/Twitch, **туннель** через подписку для а
 |---|---|
 | `config/tachyon.json` | Конфиг Tachyon: 15 секций, 13 условий, 6 балансировщиков, 5 групп нод (выход генератора, 13 КБ) |
 | `scripts/make_config.py` | Генератор конфига. Правь его, а не JSON руками — потом `python3 scripts/make_config.py` |
+| `scripts/routing_map.py` | Генератор карты маршрутизации (`docs/ROUTING-MAP.md`) |
 | `docs/PLAN.md` | План: почему так, и все найденные ловушки (19 штук) с доказательствами |
 | `docs/INSTALL-WR3000S.md` | Пошаговая установка на Cudy WR3000S v1: бюджет 128 МБ NAND, проверки, переезд с OpenClash |
 | `docs/OPENCLASH-COMPARISON.md` | Перенос текущих правил OpenClash на секции Tachyon: таблица соответствия |
 | `docs/GITHUB-SETUP.md` | Как поднять удалённый репозиторий и порядок веток main/dev |
+| `docs/ROUTING-MAP.md` | Карта маршрутизации: куда уходит трафик каждой группы и каждой секции |
 | `checks/compiled-core-config.json` | Скомпилированный конфиг ядра — эталон, с которым сверяется рабочий |
 | `checks/nft-rules.txt` | Скомпилированные правила nftables (133 строки) |
 
@@ -23,24 +25,45 @@ YouTube/Discord/Twitch, **туннель** через подписку для а
 Корзина = секция маршрута = одна карточка в панели. Группировка не по сервису,
 а по **одинаковым требованиям** (действие × режим выбора × набор стран).
 
-| # | Корзина | Действие | Режим | Страны |
+| # | Корзина | Действие | Режимы выбора | Пул по умолчанию |
 |---|---|---|---|---|
 | 1 | Discord — голос и видео | desync | gt3 | — |
 | 2 | Discord — канал | desync | multi_disorder | — |
 | 3 | YouTube и Twitch | desync | auto | — |
-| 4 | Аккаунтные (ИИ, Roblox, Telegram) | connection | sticky / stability / fastest / manual | NL + SE |
-| 5 | Игры | connection | sticky | NL + SE |
-| 6 | Медиа | connection | stability / fastest | NL + SE + прочие |
-| 7 | 18+ и аниме | корзина-группа: desync ↔ туннель | desync / stability | NL + SE |
-| 8 | Трекеры | connection | fastest | NL |
+| 4 | Аккаунтные (ИИ, Roblox, Telegram) | connection | sticky NL+SE / sticky NL / sticky SE / sticky все / stability / fastest / manual | NL + SE |
+| 5 | Игры | connection | sticky NL+SE / sticky NL / sticky SE / sticky все / manual | NL + SE |
+| 6 | Медиа | connection | stability / fastest / manual | все, кроме LTE |
+| 7 | 18+ и аниме | корзина-группа: desync ↔ туннель | desync / stability NL+SE / stability все | NL + SE |
+| 8 | Трекеры | connection | fastest NL / fastest все / manual | NL |
 | 9 | Россия | bypass | — | — |
 | 10 | BitTorrent — пиры | bypass | — | — |
 | 11 | Заблокированные CDN | desync | auto | — |
-| 12 | Всё остальное | connection | stability / manual | все |
+| 12 | Всё остальное | connection | stability / sticky / manual | все, кроме LTE |
 
 В корзине «Аккаунтные» шесть балансировщиков: `sticky` (объединённый пул NL+SE,
 это умолчание), `sticky` только NL, `sticky` только SE, `stability`, `fastest`
 и `manual` (ручной выбор любой ноды). По умолчанию включён первый — `sticky`.
+
+### Группы нод
+
+Три группы, а не только страновые:
+
+| Группа | Что внутри | Фильтр |
+|---|---|---|
+| `grp_nl` | Нидерланды, без мостов и LTE | `include_country_flags: ["NL"]` |
+| `grp_se` | Швеция, без мостов и LTE | `include_country_flags: ["SE"]` |
+| `grp_all` | **все серверы подписки, кроме LTE** | только исключение по имени, без фильтра по стране |
+
+В `grp_all` попадают Финляндия, Германия, прочие страны, мосты и ноды без флага
+страны. Отдельной группы под мосты нет. LTE отсекается дважды: на входе
+источника (до проверок доступности) и по имени в каждой группе.
+
+`grp_all` подключена **ко всем корзинам** — в каждой есть вариант «все серверы,
+кроме LTE». При этом умолчания остались страновыми: «Аккаунтные» и «Игры» — NL+SE,
+«Трекеры» — NL, «18+ через туннель» — NL+SE. Это сделано отдельными
+балансировщиками (`bal_sticky_nlse`, `bal_stability_nlse`, `bal_fastest_nl`):
+есть фильтр по странам, который сужает пул корзины, даже если в корзине
+лежит общая группа.
 
 Файл `config/tachyon.json` — это выход `scripts/make_config.py`, поэтому он
 и есть `config/tachyon.json` (13 КБ). На роутере после первого запуска тот же
@@ -108,5 +131,8 @@ diff /tmp/nft.txt checks/nft-rules.txt
    catch-all и они забирают весь трафик (ловушка 17).
 6. Пути в `settings` (`rulesets_dir`, `cache_path`) указывают в `/tmp` —
    это экономит 128 МБ NAND роутера, но после ребута списки обновляются заново.
+7. В `exclude_name_regex` флаг `(?i)` — **только один и в начале**. Два флага
+   делают шаблон невалидным, и исключение молча отключается: в группу попадут
+   ноды, которые должны были отсеяться (ловушка 20 в `docs/PLAN.md`).
 
 Подробности и обоснования — в `docs/PLAN.md`.
