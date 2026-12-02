@@ -64,6 +64,18 @@ wget -O - https://raw.githubusercontent.com/Frog2233-DevOps/tachyon-russia/dev/s
 - записывает конфиг, ставит права 600;
 - перезапускает `/etc/init.d/tachyon` и печатает команды проверки.
 
+### Приватный репозиторий
+
+На приватный репозиторий `raw.githubusercontent.com` без авторизации отдаёт **404** —
+файл не скачается. Либо сделайте репозиторий публичным, либо передайте токен:
+
+```sh
+TOKEN=<token> sh -c "$(wget -qO- 'https://raw.githubusercontent.com/Frog2233-DevOps/tachyon-russia/refs/heads/dev/scripts/install-router.sh?token=<token>')"
+```
+
+Токен добавляется и к URL конфига, поэтому приватный форк разворачивается целиком.
+Для публичного репозитория токен не нужен.
+
 ### Свой форк
 
 Если схема лежит в форке, задайте репозиторий и ветку — скрипт и конфиг тянутся
