@@ -9,3 +9,5 @@ out*.json
 nft*.txt
 plan*.json
 doctor*.json
+subscription.txt
+*.local.json
