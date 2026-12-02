@@ -1,60 +1,75 @@
 # Публикация репозитория
 
-Пока в репозитории нет удалённого origin. Создать его можно вручную или
-одной командой с токеном — на выбор пользователя.
+Репозиторий уже создан и залит:
 
-## Вариант 1. Через GitHub CLI
+- **URL:** https://github.com/Frog2233-DevOps/tachyon-russia
+- **Видимость:** private (поменять на public: Settings -> Danger Zone, или по запросу)
+- **Ветки:** `main` — базовая схема, `dev` — текущие правки v1/v2 + карта маршрутизации
+
+## Что где лежит
+
+| Ветка | Состояние | Когда в неё сливать |
+|---|---|---|
+| `main` | схема, проверенная компилятором tachyon 2.0.0-rc.6 | после проверки на живом роутере |
+| `dev` | текущая работа: 3 группы нод, `grp_all` во всех корзинах, geoip-ru, sticky в «Всё остальное», карта маршрутизации | сюда идут все правки |
+
+Правило прежнее: **`main` пополняется только тем, что проверено на живом железе.**
+
+## Как залито и как обновлять
+
+Заливка шла через GitHub API пофайлово (коннектор), поэтому история на GitHub
+плоская — по коммиту на каждый файл. Локальная рабочая копия в песочнице хранит
+осмысленную историю из пяти коммитов (`git log` в `/workspace/tachyon-russia-repo`).
+
+Обновления в GitHub делаются тем же способом — через коннектор. Обычный
+`git push` из песочницы не сработает: репозиторий private, а токена в
+песочнице нет. Если у тебя на своей машине есть `gh` или токен — клонируй
+и работай там:
 
 ```sh
-gh auth login
-gh repo create tachyon-russia --private --description "Схема маршрутизации Tachyon 2.0 под Россию" --source . --remote origin --push
+git clone https://github.com/Frog2233-DevOps/tachyon-russia.git
+cd tachyon-russia
+git checkout dev
 ```
 
-## Вариант 2. Через веб-интерфейс
-
-1. Открыть `https://github.com/new`, имя репозитория — например `tachyon-russia`.
-2. **Не** ставить галочки «Add a README», «Add .gitignore», «Choose a license» —
-   репозиторий уже инициализирован локально.
-3. Создать пустой репозиторий, затем:
+## Цикл работы
 
 ```sh
-git remote add origin git@github.com:<твой-логин>/tachyon-russia.git
-git push -u origin main
-git push -u origin dev
+# 1. Правки в генераторе
+vim scripts/make_config.py
+
+# 2. Перегенерация и проверка
+python3 scripts/make_config.py
+python3 scripts/routing_map.py > docs/ROUTING-MAP.md
+TACHYON_BIN=/path/to/tachyon sh scripts/verify.sh
+
+# 3. На роутере: положить config/tachyon.json в /etc/tachyon/ и перезапустить
+#    scp config/tachyon.json root@192.168.1.1:/etc/tachyon/tachyon.json
+#    ssh root@192.168.1.1 '/etc/init.d/tachyon restart'
+
+# 4. Проверка на живом ядре
+#    ssh root@192.168.1.1 'tachyon doctor'
+#    curl -X POST http://192.168.1.1:1680/tachyon/route-check -d '{"domain":"api.openai.com"}'
+
+# 5. Всё работает -> merge dev -> main
 ```
 
 ## Идентичность автора
 
-Перед первым push выставь своё имя и почту (иначе коммит уйдёт
-от служебного `tachyon-russia <tachyon-russia@localhost>`):
+Локальные коммиты в песочнице идут от служебного `tachyon-russia
+<tachyon-russia@localhost>`. Перед своей работой выставь своё:
 
 ```sh
 git config user.name "Твоё Имя"
 git config user.email "твой@email"
 ```
 
-## Порядок веток
-
-| Ветка | Назначение | Правило |
-|---|---|---|
-| `main` | стабильная схема | сюда попадает только то, что проверено на живом железе |
-| `dev` | рабочая ветка | все правки сюда; merge `dev` → `main` — после проверки на роутере |
-
-```sh
-#典型 цикл работы
-git checkout dev
-# ... правки ...
-python3 scripts/make_config.py
-TACHYON_BIN=/path/to/tachyon sh scripts/verify.sh
-git commit -am "правка схемы"
-git checkout main && git merge dev   # только после проверки на железе
-```
-
 ## Что не должно попадать в репозиторий
 
-- Реальные ключи и ссылки подписки: в `config/tachyon.json` лежат
-  тестовые `vless://` ссылки-заглушки. Перед боевым применением подставка
-  свою подписку, но **не коммить** её: держи её в `/etc/tachyon/tachyon.json`
-  на роутере или в локальном untracked-файле.
-- `admin_pass_hash`, `admin_pass_salt`, `session_secret` — генерируются
-  на роутере при первом запуске.
+- Реальные ключи и ссылки подписки: в `config/tachyon.json` лежат тестовые
+  `vless://` заглушки. Боевую подписку держи только на роутере
+  (`/etc/tachyon/tachyon.json`) или в локальном untracked-файле.
+- `admin_pass_hash`, `admin_pass_salt`, `session_secret` — в репозитории
+  только плейсхолдеры. На роутере панель на OpenWrt использует системные
+  учётные данные (`panel_auth_mode` по умолчанию — `luci`), а `session_secret`
+  замени на случайную строку.
