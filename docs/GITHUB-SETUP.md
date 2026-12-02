@@ -1,75 +1,70 @@
-# Публикация репозитория
+# Участие в проекте
 
-Репозиторий уже создан и залит:
+## Правила веток
 
-- **URL:** https://github.com/Frog2233-DevOps/tachyon-russia
-- **Видимость:** private (поменять на public: Settings -> Danger Zone, или по запросу)
-- **Ветки:** `main` — базовая схема, `dev` — текущие правки v1/v2 + карта маршрутизации
-
-## Что где лежит
-
-| Ветка | Состояние | Когда в неё сливать |
+| Ветка | Что в ней | Правило |
 |---|---|---|
-| `main` | схема, проверенная компилятором tachyon 2.0.0-rc.6 | после проверки на живом роутере |
-| `dev` | текущая работа: 3 группы нод, `grp_all` во всех корзинах, geoip-ru, sticky в «Всё остальное», карта маршрутизации | сюда идут все правки |
+| `main` | стабильная схема | сюда попадает только то, что проверено на живом роутере |
+| `dev` | текущая работа | все правки сюда; merge `dev` → `main` — после проверки на железе |
 
-Правило прежнее: **`main` пополняется только тем, что проверено на живом железе.**
+## CI
 
-## Как залито и как обновлять
+На каждый пуш в `main` и `dev` и на каждый pull request запускается
+`.github/workflows/verify.yml`:
 
-Заливка шла через GitHub API пофайлово (коннектор), поэтому история на GitHub
-плоская — по коммиту на каждый файл. Локальная рабочая копия в песочнице хранит
-осмысленную историю из пяти коммитов (`git log` в `/workspace/tachyon-russia-repo`).
+1. сгенерированный конфиг совпадает с закоммиченным `config/tachyon.json`;
+2. `scripts/check_config.py` — структурная проверка (порядок секций, desync-секции,
+   участники корзин, ссылки, регулярки);
+3. `docs/ROUTING-MAP.md` совпадает с картой, посчитанной из конфига.
 
-Обновления в GitHub делаются тем же способом — через коннектор. Обычный
-`git push` из песочницы не сработает: репозиторий private, а токена в
-песочнице нет. Если у тебя на своей машине есть `gh` или токен — клонируй
-и работай там:
+CI не требует бинарника `tachyon` — только Python 3.11.
 
-```sh
-git clone https://github.com/Frog2233-DevOps/tachyon-russia.git
-cd tachyon-russia
-git checkout dev
-```
+## Как прислать изменение
 
-## Цикл работы
+1. Форкнуть репозиторий и создать ветку от `dev`.
+2. Внести правки в `scripts/make_config.py` — JSON руками не правим.
+3. Перегенерировать:
 
-```sh
-# 1. Правки в генераторе
-vim scripts/make_config.py
+   ```sh
+   python3 scripts/make_config.py --links-file subscription.txt
+   python3 scripts/routing_map.py > docs/ROUTING-MAP.md
+   ```
 
-# 2. Перегенерация и проверка
-python3 scripts/make_config.py
-python3 scripts/routing_map.py > docs/ROUTING-MAP.md
-TACHYON_BIN=/path/to/tachyon sh scripts/verify.sh
+4. Проверить:
 
-# 3. На роутере: положить config/tachyon.json в /etc/tachyon/ и перезапустить
-#    scp config/tachyon.json root@192.168.1.1:/etc/tachyon/tachyon.json
-#    ssh root@192.168.1.1 '/etc/init.d/tachyon restart'
+   ```sh
+   python3 scripts/check_config.py
+   TACHYON_BIN=/path/to/tachyon sh scripts/verify.sh
+   ```
 
-# 4. Проверка на живом ядре
-#    ssh root@192.168.1.1 'tachyon doctor'
-#    curl -X POST http://192.168.1.1:1680/tachyon/route-check -d '{"domain":"api.openai.com"}'
+5. Развернуть на роутере и проверить — см. [INSTALL.md](INSTALL.md).
+6. Pull request в `dev`. Merge `dev` → `main` — после проверки на живом железе.
 
-# 5. Всё работает -> merge dev -> main
-```
+## Что нельзя коммитить
 
-## Идентичность автора
+- `subscription.txt` и реальные ссылки подписки — в `.gitignore`;
+- `admin_pass_hash`, `admin_pass_salt`, `session_secret` — в репозитории только
+  плейсхолдеры, на роутере ставь свои (`--session-secret` в генераторе);
+- развёрнутый стор: файл из генератора ~13 КБ, после первого запуска движка он
+  разворачивается до ~168 КБ. Коммитится только выход генератора.
 
-Локальные коммиты в песочнице идут от служебного `tachyon-russia
-<tachyon-russia@localhost>`. Перед своей работой выставь своё:
+## Обновить схему на роутере
 
 ```sh
-git config user.name "Твоё Имя"
-git config user.email "твой@email"
+wget -O - https://raw.githubusercontent.com/Frog2233-DevOps/tachyon-russia/dev/scripts/install-router.sh | sh
 ```
 
-## Что не должно попадать в репозиторий
+Подробности — в [INSTALL.md](INSTALL.md).
 
-- Реальные ключи и ссылки подписки: в `config/tachyon.json` лежат тестовые
-  `vless://` заглушки. Боевую подписку держи только на роутере
-  (`/etc/tachyon/tachyon.json`) или в локальном untracked-файле.
-- `admin_pass_hash`, `admin_pass_salt`, `session_secret` — в репозитории
-  только плейсхолдеры. На роутере панель на OpenWrt использует системные
-  учётные данные (`panel_auth_mode` по умолчанию — `luci`), а `session_secret`
-  замени на случайную строку.
+## Структура
+
+| Путь | Что это |
+|---|---|
+| `config/tachyon.json` | конфиг Tachyon (выход генератора) |
+| `scripts/make_config.py` | генератор конфига |
+| `scripts/install-router.sh` | развёртывание схемы на роутере |
+| `scripts/routing_map.py` | генератор карты маршрутизации |
+| `scripts/check_config.py` | структурная проверка без бинарника |
+| `scripts/verify.sh` | полная проверка с бинарником tachyon |
+| `docs/` | установка, сравнение с OpenClash, проектные решения, карта |
+| `checks/` | эталоны: скомпилированный конфиг ядра и правила nftables |
