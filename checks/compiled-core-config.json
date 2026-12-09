@@ -1,6 +1,7 @@
 {
   "dns": {
     "final": "dns-remote",
+    "optimistic": true,
     "reverse_mapping": true,
     "rules": [
       {
@@ -16,7 +17,6 @@
           {
             "domain_suffix": [
               "lan",
-              "local",
               "internal",
               "home.arpa",
               "localdomain"
@@ -25,6 +25,13 @@
         ],
         "server": "dnsmasq-server",
         "type": "logical"
+      },
+      {
+        "action": "route",
+        "domain_suffix": [
+          ".local"
+        ],
+        "server": "dns-mdns"
       },
       {
         "action": "route",
@@ -145,6 +152,16 @@
       },
       {
         "action": "route",
+        "domain_suffix": [
+          "ru",
+          "su",
+          "xn--p1ai"
+        ],
+        "rewrite_ttl": 60,
+        "server": "dns-remote"
+      },
+      {
+        "action": "route",
         "rewrite_ttl": 60,
         "rule_set": [
           "trs-ru_domains"
@@ -156,18 +173,8 @@
         "rewrite_ttl": 60,
         "rule_set": [
           "trs-ru_domains",
-          "trs-russia_inside"
+          "trs-ru_whitelist"
         ],
-        "server": "dns-remote"
-      },
-      {
-        "action": "route",
-        "domain_suffix": [
-          "ru",
-          "su",
-          "xn--p1ai"
-        ],
-        "rewrite_ttl": 60,
         "server": "dns-remote"
       },
       {
@@ -176,10 +183,134 @@
           "A"
         ],
         "rewrite_ttl": 60,
+        "rule_set": [
+          "trs-ads_hagezi_pro",
+          "trs-telemetry_mobile_block"
+        ],
+        "server": "dns-fakeip"
+      },
+      {
+        "action": "route",
+        "query_type": [
+          "A"
+        ],
+        "rewrite_ttl": 60,
+        "rule_set": [
+          "trs-discord"
+        ],
+        "server": "dns-fakeip"
+      },
+      {
+        "action": "route",
+        "query_type": [
+          "A"
+        ],
+        "rewrite_ttl": 60,
+        "rule_set": [
+          "trs-youtube",
+          "trs-youtube_images",
+          "trs-twitch",
+          "trs-twitch_ads"
+        ],
+        "server": "dns-fakeip"
+      },
+      {
+        "action": "route",
+        "query_type": [
+          "A"
+        ],
+        "rewrite_ttl": 60,
+        "rule_set": [
+          "trs-ai_all",
+          "trs-roblox",
+          "trs-telegram"
+        ],
+        "server": "dns-fakeip"
+      },
+      {
+        "action": "route",
+        "query_type": [
+          "A"
+        ],
+        "rewrite_ttl": 60,
+        "rule_set": [
+          "trs-blizzard",
+          "trs-riot",
+          "trs-gog"
+        ],
+        "server": "dns-fakeip"
+      },
+      {
+        "action": "route",
+        "query_type": [
+          "A"
+        ],
+        "rewrite_ttl": 60,
+        "rule_set": [
+          "trs-spotify",
+          "trs-soundcloud_music",
+          "trs-netflix",
+          "trs-podcasts_radio"
+        ],
+        "server": "dns-fakeip"
+      },
+      {
+        "action": "route",
+        "query_type": [
+          "A"
+        ],
+        "rewrite_ttl": 60,
+        "rule_set": [
+          "trs-hdrezka",
+          "trs-anime"
+        ],
+        "server": "dns-fakeip"
+      },
+      {
+        "action": "route",
+        "query_type": [
+          "A"
+        ],
+        "rewrite_ttl": 60,
+        "rule_set": [
+          "trs-rutracker_lampa"
+        ],
+        "server": "dns-fakeip"
+      },
+      {
+        "action": "route",
+        "query_type": [
+          "A"
+        ],
+        "rewrite_ttl": 60,
+        "rule_set": [
+          "trs-cloudflare",
+          "trs-cloudfront",
+          "trs-fastly"
+        ],
+        "server": "dns-fakeip"
+      },
+      {
+        "domain": [
+          "probe.example.com"
+        ],
+        "query_type": [
+          "A"
+        ],
+        "rewrite_ttl": 60,
         "server": "dns-fakeip"
       }
     ],
+    "serve_stale": true,
     "servers": [
+      {
+        "tag": "dns-dhcp",
+        "type": "dhcp"
+      },
+      {
+        "tag": "dns-mdns",
+        "type": "mdns"
+      },
       {
         "server": "77.88.8.8",
         "server_port": 53,
@@ -223,7 +354,7 @@
       },
       {
         "error_ttl": "30s",
-        "mode": "stable",
+        "mode": "parallel",
         "servers": [
           "dns-remote-1",
           "dns-remote-2",
@@ -274,7 +405,8 @@
     "cache_file": {
       "enabled": true,
       "path": "/tmp/tachyon-core/cache.db",
-      "store_fakeip": true
+      "store_fakeip": true,
+      "store_rdrc": true
     },
     "clash_api": {
       "external_controller": "0.0.0.0:9090",
@@ -477,26 +609,202 @@
       "type": "desync"
     },
     {
-      "mode": "none",
-      "tag": "desync-sec-sec_disc_udp",
-      "type": "desync",
-      "udp_fake": true,
-      "udp_fake_payload": "0x000100502112a4425a4b4b7568477865706e64300006000951427a503a746e576b000000c0570004000003e7802a0008b6bcef7bb3f7289800250000002400046e001eff00080014aa4f94f91ff5cebedfec9e66add3dd9bb795ed6e802800042b1fb635",
-      "udp_keep_socket": true,
-      "udp_out_range": "1-3",
-      "udp_repeats": 5
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "stability",
+      "outbounds": [
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_disc_udp-bal_stability",
+      "tolerance": 80,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
     },
     {
-      "preset": "multi_disorder",
-      "tag": "desync-sec-sec_disc",
-      "type": "desync",
-      "udp_fake": true
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_disc_udp-bal_manual",
+      "type": "selector"
     },
     {
-      "preset": "auto",
-      "tag": "desync-sec-sec_yt_tw",
-      "type": "desync",
-      "udp_fake": true
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "least_test",
+      "outbounds": [
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_disc_udp-bal_fastest",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "default": "bal-sec_disc_udp-bal_stability",
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "bal-sec_disc_udp-bal_stability",
+        "bal-sec_disc_udp-bal_manual",
+        "bal-sec_disc_udp-bal_fastest",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "sel-sec_disc_udp",
+      "type": "selector"
+    },
+    {
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "stability",
+      "outbounds": [
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_disc-bal_stability",
+      "tolerance": 80,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "least_test",
+      "outbounds": [
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_disc-bal_fastest",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_disc-bal_manual",
+      "type": "selector"
+    },
+    {
+      "default": "bal-sec_disc-bal_stability",
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "bal-sec_disc-bal_stability",
+        "bal-sec_disc-bal_fastest",
+        "bal-sec_disc-bal_manual",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "sel-sec_disc",
+      "type": "selector"
+    },
+    {
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "stability",
+      "outbounds": [
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_yt_tw-bal_stability",
+      "tolerance": 80,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "idle_timeout": "30m",
+      "interrupt_exist_connections": false,
+      "interval": "180s",
+      "mode": "least_test",
+      "outbounds": [
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_yt_tw-bal_fastest",
+      "tolerance": 50,
+      "type": "urltest",
+      "url": "https://cp.cloudflare.com/generate_204"
+    },
+    {
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "bal-sec_yt_tw-bal_manual",
+      "type": "selector"
+    },
+    {
+      "default": "bal-sec_yt_tw-bal_fastest",
+      "interrupt_exist_connections": false,
+      "outbounds": [
+        "bal-sec_yt_tw-bal_stability",
+        "bal-sec_yt_tw-bal_fastest",
+        "bal-sec_yt_tw-bal_manual",
+        "🇫🇮 Helsinki 01",
+        "🇫🇮 Helsinki 02",
+        "🇳🇱 Amsterdam 01",
+        "🇳🇱 Amsterdam 02",
+        "🇸🇪 Stockholm 01",
+        "🇩🇪 Frankfurt 01"
+      ],
+      "tag": "sel-sec_yt_tw",
+      "type": "selector"
     },
     {
       "balancer": {
@@ -835,12 +1143,6 @@
       "type": "selector"
     },
     {
-      "preset": "multi_disorder",
-      "tag": "desync-sec-sec_adult_desync",
-      "type": "desync",
-      "udp_fake": true
-    },
-    {
       "idle_timeout": "30m",
       "interrupt_exist_connections": false,
       "interval": "180s",
@@ -850,7 +1152,7 @@
         "🇳🇱 Amsterdam 02",
         "🇸🇪 Stockholm 01"
       ],
-      "tag": "bal-sec_adult_tun-bal_stability_nlse",
+      "tag": "bal-sec_adult-bal_stability_nlse",
       "tolerance": 80,
       "type": "urltest",
       "url": "https://cp.cloudflare.com/generate_204"
@@ -868,7 +1170,7 @@
         "🇫🇮 Helsinki 02",
         "🇩🇪 Frankfurt 01"
       ],
-      "tag": "bal-sec_adult_tun-bal_stability",
+      "tag": "bal-sec_adult-bal_stability",
       "tolerance": 80,
       "type": "urltest",
       "url": "https://cp.cloudflare.com/generate_204"
@@ -883,32 +1185,22 @@
         "🇫🇮 Helsinki 02",
         "🇩🇪 Frankfurt 01"
       ],
-      "tag": "bal-sec_adult_tun-bal_manual",
+      "tag": "bal-sec_adult-bal_manual",
       "type": "selector"
     },
     {
-      "default": "bal-sec_adult_tun-bal_stability_nlse",
+      "default": "bal-sec_adult-bal_stability",
       "interrupt_exist_connections": false,
       "outbounds": [
-        "bal-sec_adult_tun-bal_stability_nlse",
-        "bal-sec_adult_tun-bal_stability",
-        "bal-sec_adult_tun-bal_manual",
+        "bal-sec_adult-bal_stability_nlse",
+        "bal-sec_adult-bal_stability",
+        "bal-sec_adult-bal_manual",
         "🇳🇱 Amsterdam 01",
         "🇳🇱 Amsterdam 02",
         "🇸🇪 Stockholm 01",
         "🇫🇮 Helsinki 01",
         "🇫🇮 Helsinki 02",
         "🇩🇪 Frankfurt 01"
-      ],
-      "tag": "sel-sec_adult_tun",
-      "type": "selector"
-    },
-    {
-      "default": "desync-sec-sec_adult_desync",
-      "interrupt_exist_connections": false,
-      "outbounds": [
-        "desync-sec-sec_adult_desync",
-        "sel-sec_adult_tun"
       ],
       "tag": "sel-sec_adult",
       "type": "selector"
@@ -959,7 +1251,7 @@
       "type": "selector"
     },
     {
-      "default": "bal-sec_track-bal_fastest_nl",
+      "default": "bal-sec_track-bal_fastest",
       "interrupt_exist_connections": false,
       "outbounds": [
         "bal-sec_track-bal_fastest_nl",
@@ -982,78 +1274,6 @@
       "udp_fake": true
     },
     {
-      "idle_timeout": "30m",
-      "interrupt_exist_connections": false,
-      "interval": "180s",
-      "mode": "stability",
-      "outbounds": [
-        "🇫🇮 Helsinki 01",
-        "🇫🇮 Helsinki 02",
-        "🇳🇱 Amsterdam 01",
-        "🇳🇱 Amsterdam 02",
-        "🇸🇪 Stockholm 01",
-        "🇩🇪 Frankfurt 01"
-      ],
-      "tag": "bal-sec_all-bal_stability",
-      "tolerance": 80,
-      "type": "urltest",
-      "url": "https://cp.cloudflare.com/generate_204"
-    },
-    {
-      "balancer": {
-        "pool_tolerance": 500,
-        "sticky_hash": [
-          "domain"
-        ]
-      },
-      "idle_timeout": "30m",
-      "interrupt_exist_connections": false,
-      "interval": "180s",
-      "mode": "sticky",
-      "outbounds": [
-        "🇫🇮 Helsinki 01",
-        "🇫🇮 Helsinki 02",
-        "🇳🇱 Amsterdam 01",
-        "🇳🇱 Amsterdam 02",
-        "🇸🇪 Stockholm 01",
-        "🇩🇪 Frankfurt 01"
-      ],
-      "tag": "bal-sec_all-bal_sticky",
-      "tolerance": 50,
-      "type": "urltest",
-      "url": "https://cp.cloudflare.com/generate_204"
-    },
-    {
-      "interrupt_exist_connections": false,
-      "outbounds": [
-        "🇫🇮 Helsinki 01",
-        "🇫🇮 Helsinki 02",
-        "🇳🇱 Amsterdam 01",
-        "🇳🇱 Amsterdam 02",
-        "🇸🇪 Stockholm 01",
-        "🇩🇪 Frankfurt 01"
-      ],
-      "tag": "bal-sec_all-bal_manual",
-      "type": "selector"
-    },
-    {
-      "default": "bal-sec_all-bal_stability",
-      "interrupt_exist_connections": false,
-      "outbounds": [
-        "bal-sec_all-bal_stability",
-        "bal-sec_all-bal_sticky",
-        "bal-sec_all-bal_manual",
-        "🇫🇮 Helsinki 01",
-        "🇫🇮 Helsinki 02",
-        "🇳🇱 Amsterdam 01",
-        "🇳🇱 Amsterdam 02",
-        "🇸🇪 Stockholm 01",
-        "🇩🇪 Frankfurt 01"
-      ],
-      "tag": "sel-sec_all",
-      "type": "selector"
-    },
-    {
       "tag": "direct",
       "type": "direct"
     },
@@ -1070,180 +1290,24 @@
     "final": "direct",
     "rule_set": [
       {
+        "delta_update": true,
         "format": "binary",
         "http_client": "tachyon-download-direct",
-        "tag": "trs-discord",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/discord.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-youtube",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/youtube.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-youtube_images",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/youtube_images.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-twitch",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/twitch.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-twitch_ads",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/twitch_ads.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-ai_all",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/ai_all.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-roblox",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/roblox.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-telegram",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/telegram.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-games_all",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/games_all.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-blizzard",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/blizzard.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-riot",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/riot.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-warthunder",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/warthunder.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-gog",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/gog.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-spotify",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/spotify.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-soundcloud",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/soundcloud.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-netflix",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/netflix.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-podcasts_radio",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/podcasts_radio.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-hdrezka",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/hdrezka.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-anime",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/anime.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-rutracker_lampa",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/rutracker_lampa.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
+        "mmap": true,
         "tag": "trs-ru_domains",
         "type": "remote",
         "update_interval": "6h",
         "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/ru_domains.trs"
       },
       {
+        "delta_update": true,
         "format": "binary",
         "http_client": "tachyon-download-direct",
-        "tag": "trs-russia_inside",
+        "mmap": true,
+        "tag": "trs-ru_whitelist",
         "type": "remote",
         "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/russia_inside.trs"
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/ru_whitelist.trs"
       },
       {
         "format": "binary",
@@ -1254,44 +1318,234 @@
         "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/ru.srs"
       },
       {
+        "delta_update": true,
         "format": "binary",
         "http_client": "tachyon-download-direct",
-        "tag": "trs-cloudflare",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/cloudflare.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-cloudfront",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/cloudfront.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
-        "tag": "trs-fastly",
-        "type": "remote",
-        "update_interval": "6h",
-        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/fastly.trs"
-      },
-      {
-        "format": "binary",
-        "http_client": "tachyon-download-direct",
+        "mmap": true,
         "tag": "trs-ads_hagezi_pro",
         "type": "remote",
         "update_interval": "6h",
         "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/ads_hagezi_pro.trs"
       },
       {
+        "delta_update": true,
         "format": "binary",
         "http_client": "tachyon-download-direct",
+        "mmap": true,
         "tag": "trs-telemetry_mobile_block",
         "type": "remote",
         "update_interval": "6h",
         "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/telemetry_mobile_block.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-discord",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/discord.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-youtube",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/youtube.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-youtube_images",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/youtube_images.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-twitch",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/twitch.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-twitch_ads",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/twitch_ads.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-ai_all",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/ai_all.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-roblox",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/roblox.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-telegram",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/telegram.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-blizzard",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/blizzard.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-riot",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/riot.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-gog",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/gog.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-spotify",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/spotify.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-soundcloud_music",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/soundcloud_music.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-netflix",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/netflix.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-podcasts_radio",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/podcasts_radio.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-hdrezka",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/hdrezka.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-anime",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/anime.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-rutracker_lampa",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/rutracker_lampa.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-cloudflare",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/cloudflare.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-cloudfront",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/cloudfront.trs"
+      },
+      {
+        "delta_update": true,
+        "format": "binary",
+        "http_client": "tachyon-download-direct",
+        "mmap": true,
+        "tag": "trs-fastly",
+        "type": "remote",
+        "update_interval": "6h",
+        "url": "https://raw.githubusercontent.com/Dushnilin/tachyon-lists/main/release/tachyon/fastly.trs"
       }
     ],
     "rules": [
@@ -1334,15 +1588,62 @@
         "outbound": "sel-sec_acct"
       },
       {
+        "domain_suffix": [
+          "ru",
+          "su",
+          "xn--p1ai"
+        ],
+        "outbound": "direct"
+      },
+      {
+        "outbound": "direct",
+        "rule_set": [
+          "trs-ru_domains"
+        ]
+      },
+      {
+        "outbound": "direct",
+        "rule_set": [
+          "trs-ru_domains",
+          "trs-ru_whitelist",
+          "geoip-ru"
+        ]
+      },
+      {
+        "mode": "and",
+        "outbound": "direct",
+        "rules": [
+          {
+            "protocol": [
+              "bittorrent"
+            ]
+          },
+          {
+            "invert": true,
+            "port": [
+              22,
+              3389
+            ]
+          }
+        ],
+        "type": "logical"
+      },
+      {
+        "outbound": "block",
+        "rule_set": [
+          "trs-ads_hagezi_pro",
+          "trs-telemetry_mobile_block"
+        ]
+      },
+      {
         "network": "udp",
-        "outbound": "desync-sec-sec_disc_udp",
+        "outbound": "sel-sec_disc_udp",
         "port_range": [
           "19294:19344",
           "50000:50100"
         ]
       },
       {
-        "action": "resolve",
         "domain": [
           "media.discordapp.net",
           "images-ext-1.discordapp.net",
@@ -1350,17 +1651,7 @@
           "cdn.discordapp.com",
           "discordapp.com"
         ],
-        "server": "dns-custom-hosts"
-      },
-      {
-        "domain": [
-          "media.discordapp.net",
-          "images-ext-1.discordapp.net",
-          "images-ext-2.discordapp.net",
-          "cdn.discordapp.com",
-          "discordapp.com"
-        ],
-        "outbound": "desync-sec-sec_disc"
+        "outbound": "sel-sec_disc"
       },
       {
         "ip_cidr": [
@@ -1370,26 +1661,83 @@
           "162.159.135.233/32",
           "162.159.134.233/32"
         ],
-        "outbound": "desync-sec-sec_disc"
+        "outbound": "sel-sec_disc"
       },
       {
-        "action": "resolve",
-        "rule_set": [
-          "trs-discord"
+        "action": "reject",
+        "mode": "and",
+        "rules": [
+          {
+            "rule_set": [
+              "trs-discord"
+            ]
+          },
+          {
+            "network": "udp",
+            "port": [
+              443
+            ]
+          }
         ],
-        "server": "dns-remote"
+        "type": "logical"
       },
       {
-        "outbound": "desync-sec-sec_disc",
+        "outbound": "sel-sec_disc",
         "rule_set": [
           "trs-discord"
         ]
       },
       {
+        "action": "reject",
+        "mode": "and",
+        "rules": [
+          {
+            "ip_cidr": [
+              "162.159.128.0/20"
+            ]
+          },
+          {
+            "network": "udp",
+            "port": [
+              443
+            ]
+          }
+        ],
+        "type": "logical"
+      },
+      {
         "ip_cidr": [
           "162.159.128.0/20"
         ],
-        "outbound": "desync-sec-sec_disc"
+        "outbound": "sel-sec_disc"
+      },
+      {
+        "action": "reject",
+        "mode": "and",
+        "rules": [
+          {
+            "ip_cidr": [
+              "104.16.0.0/12",
+              "162.158.0.0/15",
+              "172.64.0.0/13"
+            ],
+            "network": "udp",
+            "port_range": [
+              "443:443",
+              "5000:5020",
+              "3478:3478",
+              "19294:19344",
+              "50000:65535"
+            ]
+          },
+          {
+            "network": "udp",
+            "port": [
+              443
+            ]
+          }
+        ],
+        "type": "logical"
       },
       {
         "ip_cidr": [
@@ -1398,7 +1746,7 @@
           "172.64.0.0/13"
         ],
         "network": "udp",
-        "outbound": "desync-sec-sec_disc",
+        "outbound": "sel-sec_disc",
         "port_range": [
           "443:443",
           "5000:5020",
@@ -1414,7 +1762,7 @@
           "172.64.0.0/13"
         ],
         "network": "tcp",
-        "outbound": "desync-sec-sec_disc",
+        "outbound": "sel-sec_disc",
         "port_range": [
           "443:443",
           "1080:1080",
@@ -1426,17 +1774,28 @@
         ]
       },
       {
-        "action": "resolve",
-        "rule_set": [
-          "trs-youtube",
-          "trs-youtube_images",
-          "trs-twitch",
-          "trs-twitch_ads"
+        "action": "reject",
+        "mode": "and",
+        "rules": [
+          {
+            "rule_set": [
+              "trs-youtube",
+              "trs-youtube_images",
+              "trs-twitch",
+              "trs-twitch_ads"
+            ]
+          },
+          {
+            "network": "udp",
+            "port": [
+              443
+            ]
+          }
         ],
-        "server": "dns-remote"
+        "type": "logical"
       },
       {
-        "outbound": "desync-sec-sec_yt_tw",
+        "outbound": "sel-sec_yt_tw",
         "rule_set": [
           "trs-youtube",
           "trs-youtube_images",
@@ -1520,10 +1879,8 @@
         "rules": [
           {
             "rule_set": [
-              "trs-games_all",
               "trs-blizzard",
               "trs-riot",
-              "trs-warthunder",
               "trs-gog"
             ]
           },
@@ -1539,10 +1896,8 @@
       {
         "outbound": "sel-sec_games",
         "rule_set": [
-          "trs-games_all",
           "trs-blizzard",
           "trs-riot",
-          "trs-warthunder",
           "trs-gog"
         ]
       },
@@ -1553,7 +1908,7 @@
           {
             "rule_set": [
               "trs-spotify",
-              "trs-soundcloud",
+              "trs-soundcloud_music",
               "trs-netflix",
               "trs-podcasts_radio"
             ]
@@ -1571,7 +1926,7 @@
         "outbound": "sel-sec_media",
         "rule_set": [
           "trs-spotify",
-          "trs-soundcloud",
+          "trs-soundcloud_music",
           "trs-netflix",
           "trs-podcasts_radio"
         ]
@@ -1627,51 +1982,6 @@
         ]
       },
       {
-        "outbound": "direct",
-        "rule_set": [
-          "trs-ru_domains"
-        ]
-      },
-      {
-        "action": "resolve",
-        "server": "dns-remote"
-      },
-      {
-        "outbound": "direct",
-        "rule_set": [
-          "trs-ru_domains",
-          "trs-russia_inside",
-          "geoip-ru"
-        ]
-      },
-      {
-        "domain_suffix": [
-          "ru",
-          "su",
-          "xn--p1ai"
-        ],
-        "outbound": "direct"
-      },
-      {
-        "mode": "and",
-        "outbound": "direct",
-        "rules": [
-          {
-            "protocol": [
-              "bittorrent"
-            ]
-          },
-          {
-            "invert": true,
-            "port": [
-              22,
-              3389
-            ]
-          }
-        ],
-        "type": "logical"
-      },
-      {
         "action": "resolve",
         "rule_set": [
           "trs-cloudflare",
@@ -1687,23 +1997,6 @@
           "trs-cloudfront",
           "trs-fastly"
         ]
-      },
-      {
-        "outbound": "block",
-        "rule_set": [
-          "trs-ads_hagezi_pro",
-          "trs-telemetry_mobile_block"
-        ]
-      },
-      {
-        "action": "reject",
-        "network": "udp",
-        "port": [
-          443
-        ]
-      },
-      {
-        "outbound": "sel-sec_all"
       }
     ]
   }
