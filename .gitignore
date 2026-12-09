@@ -7,6 +7,7 @@ __pycache__/
 # Сгенерированные артефакты сборки (эталоны в checks/ — под контролем версий)
 out*.json
 nft*.txt
+!checks/nft-rules.txt
 plan*.json
 doctor*.json
 subscription.txt
