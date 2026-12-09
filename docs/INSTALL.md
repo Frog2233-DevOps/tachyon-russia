@@ -33,7 +33,7 @@ opkg install kmod-nft-tproxy kmod-tun nftables ca-bundle ip-full kmod-inet-diag
 ## 2. Поставить Tachyon
 
 ```sh
-sh -c "$(curl -fsSL https://raw.githubusercontent.com/Dushnilin/tachyon/2.0/install.sh)" -- -y --platform openwrt
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/Dushnilin/tachyon/main/install.sh)" -- -y --platform openwrt
 ```
 
 Полезные флаги установщика:
@@ -60,9 +60,21 @@ wget -O - https://raw.githubusercontent.com/Frog2233-DevOps/tachyon-russia/dev/s
 Скрипт:
 
 - перебирает зеркала (`raw.githubusercontent.com` из России бывает недоступен);
-- сохраняет резервную копию текущего `/etc/tachyon/tachyon.json`;
-- записывает конфиг, ставит права 600;
+- импортирует схему как **профиль** через API панели
+  (`POST /api/snapshots/import`, `scope=template`, `preserve_subscriptions=true`):
+  секции, группы, балансировщики и условия заменяются, а **подписка и ноды
+  остаются**;
+- если API панели недоступен (панель не запущена, нет `curl`) — записывает
+  `/etc/tachyon/tachyon.json`, ставит права 600 и подменяет `session_secret`
+  случайным значением. В этом случае подписку, если она была, нужно будет
+  добавить заново в панели;
 - перезапускает `/etc/init.d/tachyon` и печатает команды проверки.
+
+> **Почему не просто файл.** Импорт store-JSON (`config/tachyon.json`) заменяет
+> весь стор: подписка, кэш нод и настройки источников пропадают. Профиль с
+> `scope=template` импортируется в режиме «replace routes» — панель меняет
+> маршрутизацию и оставляет пользовательские данные. Проверено на стенде:
+> после импорта store-JSON в сторе оставалось 0 из 489 нод подписки.
 
 ### Приватный репозиторий
 
@@ -86,14 +98,28 @@ REPO=my-account/tachyon-russia BRANCH=main \
   wget -O - https://raw.githubusercontent.com/my-account/tachyon-russia/main/scripts/install-router.sh | sh
 ```
 
-### Без скрипта
+### Через панель (рекомендуется, если подписка уже настроена)
 
-Через панель Tachyon (настройки → правка JSON) или напрямую с компьютера:
+Скачай профиль на роутер и импортируй его в панели:
+
+```sh
+wget -O /tmp/tachyon-snapshot-import.json \
+  https://raw.githubusercontent.com/Frog2233-DevOps/tachyon-russia/dev/config/tachyon-profile.json
+```
+
+Дальше в панели: **Профили → Импорт** (или «Настройки → Профили»),
+выбрать `/tmp/tachyon-snapshot-import.json`. Панель спросит, сохранять ли
+подписки — ответ «да». Секции заменятся, подписка и ноды останутся.
+
+### Без скрипта, файл напрямую
 
 ```sh
 curl -sS https://raw.githubusercontent.com/Frog2233-DevOps/tachyon-russia/dev/config/tachyon.json \
   | ssh root@192.168.1.1 'cat > /etc/tachyon/tachyon.json && chmod 600 /etc/tachyon/tachyon.json && /etc/init.d/tachyon restart'
 ```
+
+**Внимание:** этот способ затирает подписку — подходит только для чистой
+установки, когда источников ещё нет.
 
 ## 4. Проверить
 
@@ -120,7 +146,7 @@ curl -s -X POST http://192.168.1.1:1680/tachyon/route-check \
 |---|---|
 | `api.openai.com`, `www.roblox.com`, `telegram.org` | Аккаунтные |
 | `youtube.com`, `www.twitch.tv` | YouTube и Twitch |
-| `spotify.com` | Медиа |
+| `spotify.com`, `soundcloud.com` | Медиа |
 | `hdrezka.ua` | 18+ и аниме |
 | `yandex.ru` | Россия |
 | `cdnjs.cloudflare.com` | Заблокированные CDN |
@@ -180,7 +206,7 @@ cp /etc/tachyon/tachyon.json.bak-<timestamp> /etc/tachyon/tachyon.json
 Удаление самого Tachyon:
 
 ```sh
-sh -c "$(curl -fsSL https://raw.githubusercontent.com/Dushnilin/tachyon/2.0/uninstall.sh)" -- -y
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/Dushnilin/tachyon/main/uninstall.sh)" -- -y
 ```
 
 ## 8. Обновить схему
