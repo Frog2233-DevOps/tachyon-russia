@@ -20,9 +20,13 @@ jobs:
         run: |
           python3 scripts/make_config.py -o /tmp/generated
           diff -u config/tachyon.json /tmp/generated/tachyon.json
+          diff -u config/tachyon-profile.json /tmp/generated/tachyon-profile.json
 
       - name: Структурная проверка конфига
         run: python3 scripts/check_config.py
+
+      - name: Списки из конфига есть в каталоге tachyon-lists
+        run: python3 scripts/check_lists.py
 
       - name: Карта маршрутизации актуальна
         run: |
