@@ -9,7 +9,7 @@
 |---|---|---|
 | Модель | список правил сверху вниз (`rules` + `rule-providers`) | секции маршрутизации, каждая со своим условием и своим выходом |
 | Единица маршрута | правило → `proxy-group` | секция → условие + балансировщик |
-| Обход DPI | отдельный процесс (zapret / fake-ip + tls) | **desync-секция**: десинхронизация встроена в схему |
+| Обход DPI | отдельный процесс (zapret / fake-ip + tls) | **одна desync-секция**: заблокированные CDN; остальное идёт через туннель |
 | Выбор ноды | `url-test`, `fallback`, `load-balance`, `select` | `sticky`, `stability`, `fastest`, `manual`, `passive` и другие, внутри секции |
 | Страны | не выражаются: нужны отдельные прокси-группы на каждую страну | `include_country_flags` прямо в группе нод и в балансировщике |
 | DNS | свой `dns`-блок, fake-ip | `dns_intercept_all` + `dns_use_wan` для РФ-секции |
@@ -25,11 +25,11 @@ desync» в существующую схему OpenClash: там нет так�
 | Что у тебя в OpenClash | Что становится в Tachyon |
 |---|---|
 | `RULE-SET,ru-direct` → `DIRECT` | секция «Россия», `action: bypass` + DNS-секция с `dns_use_wan` |
-| `RULE-SET,youtube` → `PROXY` | секция «YouTube и Twitch», `action: desync` (не туннель!) |
-| `RULE-SET,discord` → `PROXY` | две секции: голос/видео (desync gt3) и канал (desync multi_disorder) |
+| `RULE-SET,youtube` → `PROXY` | секция «YouTube и Twitch», `action: connection` (туннель через ноды) |
+| `RULE-SET,discord` → `PROXY` | две секции: голос/видео (туннель, UDP-порты) и канал (туннель + anycast-IP) |
 | `RULE-SET,ads` → `REJECT` | секция «Реклама и телеметрия», `action: block` |
-| `RULE-SET,adult` → `PROXY` | корзина-группа: «→ через desync» / «→ через туннель», переключается вручную |
-| Прокси-группа `NL` | группа нод `grp_nl` (`include_country_flags: ["NL"]`) |
+| `RULE-SET,adult` → `PROXY` | одна секция «18+ и аниме», `action: connection` |
+| Прокси-группа `NL` | группа нод `grp_nl` (`include_country_flags: ["NL"]`, `exclude_country_flags: ["RU"]`) |
 | Прокси-группа `url-test` | балансировщик `fastest` |
 | Прокси-группа `select` | балансировщик `manual` |
 | `fallback`-цепочка `PROXY -> DIRECT` | `fail_policy: direct` у секции |
