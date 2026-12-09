@@ -2,8 +2,8 @@
 """Структурная проверка tachyon.json без бинарника tachyon.
 
 Проверяет то, что ломает маршрутизацию молча: порядок секций, desync-секции
-с группами, участников корзин без условий, несуществующие ссылки и регулярки
-с двумя флагами (?i).
+с группами, участников корзин без условий, несуществующие ссылки, регулярки
+с двумя флагами (?i), осиротевшие условия и переименованные списки.
 
     python3 scripts/check_config.py [config/tachyon.json]
 
@@ -15,6 +15,12 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
+# Списки, которые upstream переименовал. Старое имя молча даёт 404:
+# правило создаётся, список не скачивается, домены уходят мимо корзины.
+RENAMED_LISTS = {
+    "soundcloud": "soundcloud_music",
+}
+
 
 def check(path):
     errors = []
@@ -23,7 +29,7 @@ def check(path):
     try:
         cfg = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
     except Exception as exc:
-        print(f"FAIL  не читается {path}: {exc}")
+        print("FAIL  не читается %s: %s" % (path, exc))
         return 1
 
     secs = cfg.get("sections") or []
@@ -39,17 +45,24 @@ def check(path):
     if len(ids) != len(set(ids)):
         errors.append("есть повторяющиеся id секций")
 
-    # 1. catch-all строго последним
+    # 1. catch-all, если он есть, строго последний
     catch = [i for i, s in enumerate(secs) if s.get("match_all")]
-    if catch != [len(secs) - 1]:
+    if catch and catch != [len(secs) - 1]:
         errors.append("match_all на позициях %s, ожидался только последний (%d)"
                       % (catch, len(secs) - 1))
+    if not catch:
+        warns.append("catch-all секции нет — трафик, не попавший ни в один список, "
+                     "уйдёт напрямую (route.final = direct)")
 
     # 2. у desync-секций не должно быть outbound_group_refs — иначе desync теряется
     for s in secs:
-        if s.get("action") == "desync" and s.get("outbound_group_refs"):
-            errors.append("%s: у desync-секции есть outbound_group_refs — desync потеряется"
-                          % s["id"])
+        if s.get("action") == "desync":
+            if s.get("outbound_group_refs"):
+                errors.append("%s: у desync-секции есть outbound_group_refs — desync потеряется"
+                              % s["id"])
+            if s.get("balancer_refs"):
+                warns.append("%s: у desync-секции есть balancer_refs — desync ноды не использует"
+                             % s["id"])
 
     # 3. участники корзины (section_refs) должны иметь условия-пустышки
     for s in secs:
@@ -106,9 +119,46 @@ def check(path):
         if rx.count("(?i)") > 1:
             errors.append("источник %s: два флага (?i) в filter_deny_regex" % src.get("id"))
 
-    # 7. общие предупреждения
+    # 7. условия-пустышки больше не нужны: участников корзин нет
+    used_conds = set()
+    for s in secs:
+        used_conds.update(s.get("condition_refs") or [])
+        for ref in s.get("section_refs") or []:
+            member = next((x for x in secs if x["id"] == ref), None)
+            if member:
+                used_conds.update(member.get("condition_refs") or [])
+    for cid in conds:
+        if cid not in used_conds:
+            errors.append("условие %s не используется ни одной секцией — убери его" % cid)
+
+    # 8. списки: не переименованные, без дублей между секцией и условием
+    for s in secs:
+        sec_lists = s.get("community_lists") or []
+        for cid in s.get("condition_refs") or []:
+            cond = conds.get(cid) or {}
+            cond_lists = cond.get("community_lists") or []
+            dup = sorted(set(sec_lists) & set(cond_lists))
+            if dup:
+                warns.append("%s: списки %s продублированы в условии %s — "
+                             "правила ядра дублируются" % (s["id"], dup, cid))
+        for name in sec_lists + [n for cid in s.get("condition_refs") or []
+                                 for n in ((conds.get(cid) or {}).get("community_lists") or [])]:
+            if name in RENAMED_LISTS:
+                errors.append("список %s переименован в %s — старое имя даёт 404"
+                              % (name, RENAMED_LISTS[name]))
+    for c in conds.values():
+        for name in c.get("community_lists") or []:
+            if name in RENAMED_LISTS:
+                errors.append("список %s переименован в %s — старое имя даёт 404"
+                              % (name, RENAMED_LISTS[name]))
+
+    # 9. общие предупреждения
     if not (cfg.get("settings") or {}).get("session_secret"):
         warns.append("session_secret пустой — задай случайную строку перед публикацией")
+    for sec in secs:
+        if sec.get("action") == "connection" and not sec.get("balancer_refs"):
+            warns.append("%s: туннельная секция без балансировщиков — "
+                         "трафик пойдёт напрямую" % sec["id"])
 
     print("секций: %d, условий: %d, балансировщиков: %d, групп: %d"
           % (len(secs), len(conds), len(bals), len(grps)))
