@@ -131,23 +131,24 @@ fastest на той же стране → fastest на следующей стр
 
 | # | Корзина (карточка) | Списки внутри | Действие | Режим | Страны |
 |---|---|---|---|---|---|
-| 1 | **Discord — голос/видео** | (условие по UDP-портам) | desync | gt3 | — |
-| 2 | **Discord — текст/канал** | `discord` | desync | multi_disorder | — |
-| 3 | **YouTube + Twitch** | `youtube`, `youtube_images`, `twitch`, `twitch_ads` | desync | auto | — |
-| 4 | **Аккаунтные** | `ai_all`, `roblox`, `telegram` | connection | sticky / stability / passive / manual | NL + SE |
-| 5 | **Игры** | `games_all`, `blizzard`, `riot`, `warthunder`, `gog` | connection | sticky | NL + SE |
-| 6 | **Медиа** | `spotify`, `soundcloud`, `netflix`, `podcasts_radio` | connection | stability | NL + SE |
-| 7 | **18+ / аниме** | `hdrezka`, `anime` | **корзина-группа**: desync ↔ туннель | desync / fastest | — / NL |
-| 8 | **Трекеры** | `rutracker_lampa` | connection | stability | NL |
-| 9 | **Россия** | `ru_domains`, `russia_inside` | bypass | — | — |
-| 10 | **BitTorrent (пиры)** | (протокол/клиент) | bypass | — | — |
-| 11 | **Заблокированные CDN** | `cloudflare`, `cloudfront`, `fastly` | desync | auto | — |
-| 12 | **Всё остальное** | match_all | connection | stability | все |
+| 1 | **Россия** | `ru_domains`, `ru_whitelist` + geoip `ru` | bypass | — | — |
+| 2 | **BitTorrent (пиры)** | (протокол/клиент) | bypass | — | — |
+| 3 | **Реклама и телеметрия** | `ads_hagezi_pro`, `telemetry_mobile_block` | block | — | — |
+| 4 | **Discord — голос/видео** | (условие по UDP-портам) | connection | stability / manual / fastest | все, кроме LTE и РФ |
+| 5 | **Discord — канал** | `discord` | connection | stability / fastest / manual | все, кроме LTE и РФ |
+| 6 | **YouTube + Twitch** | `youtube`, `youtube_images`, `twitch`, `twitch_ads` | connection | stability / fastest / manual | все, кроме LTE и РФ |
+| 7 | **Аккаунтные** | `ai_all`, `roblox`, `telegram` | connection | sticky / stability / passive / manual | NL + SE |
+| 8 | **Игры** | `blizzard`, `riot`, `gog` | connection | sticky | NL + SE |
+| 9 | **Медиа** | `spotify`, `soundcloud_music`, `netflix`, `podcasts_radio` | connection | stability | все, кроме LTE и РФ |
+| 10 | **18+ / аниме** | `hdrezka`, `anime` | connection | stability NL+SE / stability / manual | NL + SE |
+| 11 | **Трекеры** | `rutracker_lampa` | connection | fastest NL / fastest / manual | NL |
+| 12 | **Заблокированные CDN** | `cloudflare`, `cloudfront`, `fastly` | desync | auto | — |
 
 12 карточек вместо 15, и это **не «списки разных сервисов в одной корзине»**, а
-«сервисы с одинаковым режимом в одной корзине». Discord нельзя слить с YouTube:
-разные десинк-пресеты (голос — gt3, канал — multi_disorder, видео — auto) и разный
-порядок (голос выше канала).
+«сервисы с одинаковым режимом в одной корзине».
+
+Отдельная корзина «Всё остальное» (catch-all) в схеме **нет**: то, что не попало
+ни в один список, уходит напрямую (см. ловушку 23).
 
 ### Как выглядит корзина «Аккаунтные» в панели
 
@@ -406,18 +407,102 @@ default` — по одному на каждую desync-секцию. Это **�
 общей группы в корзине. Проверено на бинарнике: `bal_sticky_nlse` → NL+SE,
 `bal_sticky_nl` → NL, `bal_sticky_se` → SE, а `bal_sticky` без фильтра → все 6 нод.
 
+### 21. НОВАЯ ЛОВУШКА: список из tachyon-lists могут переименовать — старое имя молча даёт 404
+
+Списки живут в отдельном репозитории
+[Dushnilin/tachyon-lists](https://github.com/Dushnilin/tachyon-lists), а ядро
+Tachyon качает их как `release/tachyon/<имя>.trs`. Список переименовали —
+конфиг продолжает ссылаться на старое имя, ядро получает **404** и не создаёт
+правило. Ошибки нет: правило в конфиге есть, список пустой, домены уходят мимо
+корзины.
+
+Конкретный случай: `soundcloud` → `soundcloud_music` (коммит `9e27e5e`,
+01.11.2026, «expand catalog to 99 categories»). Исправлено в конфиге; чтобы
+ловить такие случаи заранее, есть `scripts/check_lists.py` — он сверяет все
+списки конфига с каталогом `release/catalog.json` и подсказывает похожие имена.
+В `scripts/check_config.py` есть словарь `RENAMED_LISTS` — он ловит известные
+переименования даже без интернета.
+
+Алиаса в ядре нет: `resolve_tachyon_list_canonical_name` знает только
+`roscomvpn_ru → ru_domains`, `antifilter_community → antifilter` и ещё
+пару имён. `soundcloud` не переводится ни во что, ни в 2.0, ни в v2.0.2-beta.1.
+
+### 22. НОВАЯ ЛОВУШКА: импорт store-JSON затирает подписку
+
+Файл `/etc/tachyon/tachyon.json` — это store. Импорт такого файла **заменяет
+стор целиком**: секции, условия, балансировщики, группы, источники, серверы и
+настройки. Подписка и кэш нод пропадают.
+
+Проверено на стенде: в сторе было 489 нод подписки, после импорта store-JSON
+осталось 0 (размер YAML-стора 1.23 МБ → 171 КБ).
+
+Безопасный путь — импорт **профиля** (`scope=template`): панель применяет
+`apply_profile_to_state_data_with_options(..., "replace", preserve_subscriptions=true)` —
+источники и серверы пользователя остаются, а секции/группы/балансировщики/
+условия заменяются целиком (без хвостов от прежней схемы). Отсюда два файла в
+репозитории: `config/tachyon.json` (store) и `config/tachyon-profile.json`
+(профиль). Установщик по умолчанию импортирует профиль через
+`POST /api/snapshots/import` с локальным IPC-токеном из
+`/tmp/tachyon-rs/ipc.token`; если панель недоступна — откатывается на файл и
+предупреждает.
+
+### 23. НОВАЯ ЛОВУШКА: без catch-all «всё остальное» уходит напрямую — и это нормально
+
+В схеме нет секции `match_all`. Что тогда с трафиком, не попавшим ни в один
+список? Ничего страшного:
+
+- `route.final = "direct"` — такой трафик идёт напрямую;
+- `dns.final = "dns-remote"` — DNS выдаёт ему **настоящий** IP, а не fake-IP;
+- fake-IP получают только домены из списков (по одному DNS-правилу на секцию).
+
+Проверено на v2.0.2-beta.1: 22 DNS-правила, fake-IP ровно у тех 10 списков,
+которые живут в прокси- и desync-корзинах. Ловушка 17 («секция без условий
+считается catch-all») к `route.final` отношения не имеет.
+
+### 24. Страна ноды определяется по эмодзи-флагу, а не по IP-гео
+
+`detect_country_code` в ядре смотрит на эмодзи-флаг в имени ноды, а при его
+отсутствии — на небольшой словарь (`helsinki` → FI, `stockholm` → SE,
+`netherlands` → NL, `frankfurt` → DE). IP-гео для определения страны ноды не
+используется. Отсюда: `exclude_country_flags: ["RU"]` отсекает ноды «🇷🇺 …»
+из всех групп, а ноду без флага страны отсечь по стране нельзя — только по
+имени (`exclude_name_regex`).
+
+Проверено на реальной подписке: 489 нод, из них 8 российских — в пулах
+балансировщиков 0 (кандидатов 458).
+
+## 7.2. Эволюция схемы (09.12.2026)
+
+| Что | Было | Стало |
+|---|---|---|
+| desync-корзины | Discord-голос, Discord-канал, YouTube+Twitch, 18+ (корзина-группа) | только «Заблокированные CDN» |
+| «18+ и аниме» | корзина-группа: desync ↔ туннель, дефолт — desync | обычная туннельная корзина (stability NL+SE / stability / manual) |
+| «Всё остальное» | catch-all, туннель | секции нет, неразобранное уходит напрямую (`route.final=direct`) |
+| Условие «Россия» | `ru_domains`, `russia_inside` | `ru_domains`, `ru_whitelist` |
+| Условие «Игры» | `games_all`, `blizzard`, `riot`, `warthunder`, `gog` | `blizzard`, `riot`, `gog` |
+| Список «Медиа» | `soundcloud` (404) | `soundcloud_music` |
+| Группы нод | 3 группы, LTE отсекается | + `exclude_country_flags: ["RU"]` во всех трёх |
+| Проверки | 7 шагов, 4 сценария | 8 шагов, + сверка списков с каталогом |
+| Установка | запись файла (стирала подписку) | импорт профиля через панель, файл — запасной путь |
+
+Схема проверена компилятором **tachyon 2.0.2-beta.1** с ядром **0.7.4**:
+`config_plan` → `valid: true`, 0 ошибок, 1 ожидаемое предупреждение
+(у desync-секции нет источников — она использует встроенный desync по умолчанию).
+
 ## 8. Что проверить на живом роутере
 
 | Что | Чем | Ожидание |
 |---|---|---|
 | Каждый домен попадает в свою секцию | `POST /tachyon/route-check` (живое ядро) | 100% совпадений с планом |
-| Порядок секций | скомпилированный `route.rules` | catch-all последний |
+| Порядок секций | скомпилированный `route.rules` | правила идут в порядке секций, `route.final=direct` |
 | LTE не попал ни в одну группу | состав `balancer.tiers` | 0 LTE-нод |
+| Российские ноды не попали ни в одну группу | состав `balancer.tiers` | 0 нод с флагом 🇷🇺 |
 | Мосты не в страновых группах | состав групп | мосты только в общей `grp_all` |
 | Списки реально ловят домены | `route-check` по 2–3 доменам из каждого списка | список сматчился |
 | Россия мимо ядра | selective_tproxy + bypass-секция | нет IP-правил для РФ-доменов |
 | Торренты | правила по протоколу | BitTorrent → direct, трекеры → туннель |
-| Участники корзины не забирают весь трафик | `route.rules` + `route_explain` | у участников нет ни одного правила |
+| Списки из конфига скачиваются | `du -sh /etc/tachyon/rulesets` | есть `soundcloud_music.trs` и остальные 24 |
+| Подписка пережила установку схемы | панель -> Источники | подписка и ноды на месте |
 
 ## 9. Где что проверялось
 
