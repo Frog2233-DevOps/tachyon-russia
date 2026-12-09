@@ -3,20 +3,30 @@
 #
 #   TACHYON_BIN=/path/to/tachyon sh scripts/verify.sh
 #
+# Флаги:
+#   --skip-lists   не проверять списки в каталоге tachyon-lists (нужен интернет)
+#
 # Годится и для бинарника в песочнице, и для aarch64 на роутере.
-# ВАЖНО: пункт 6 (домены) — это симулятор. Он матчит списки по встроенной
-# эвристике из 20 списков и источником истины не является (ловушка 18).
+# ВАЖНО: пункт 7 (домены) — это симулятор. Он матчит списки по встроенной
+# эвристике и источником истины не является (ловушка 18).
 # Настоящая проверка списков — POST /tachyon/route-check на живом ядре.
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BIN="${TACHYON_BIN:-tachyon}"
+SKIP_LISTS=0
+for arg in "$@"; do
+  [ "$arg" = "--skip-lists" ] && SKIP_LISTS=1
+done
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 echo "== 1. Генерация =="
 python3 "$ROOT/scripts/make_config.py" -o "$WORK"
 export TACHYON_DATA_DIR="$WORK"
+# Компилятор переводит tachyon.json в tachyon.yaml и убирает JSON, поэтому
+# сохраняем копию для структурных проверок.
+cp "$WORK/tachyon.json" "$WORK/generated.json"
 
 echo
 echo "== 2. Компиляция =="
@@ -53,9 +63,9 @@ else
 fi
 
 echo
-echo "== 5. Структура: порядок секций, desync, участники корзин =="
-python3 "$ROOT/scripts/check_config.py" "$WORK/tachyon.json"
-python3 - "$WORK/tachyon.json" <<'PY'
+echo "== 5. Структура: порядок секций, desync, ссылки =="
+python3 "$ROOT/scripts/check_config.py" "$WORK/generated.json"
+python3 - "$WORK/generated.json" <<'PY'
 import json, sys
 cfg = json.load(open(sys.argv[1]))
 secs = cfg["sections"]
@@ -63,10 +73,11 @@ conds = {c["id"]: c for c in cfg["conditions"]}
 bals = {b["id"] for b in cfg["balancers"]}
 grps = {g["id"] for g in cfg["outbound_groups"]}
 
-# 1. catch-all строго последним
+# 1. catch-all, если он есть, строго последний. Схема работает и без него:
+#    route.final = direct, dns.final = dns-remote.
 catch = [i for i, s in enumerate(secs) if s.get("match_all")]
-assert catch == [len(secs) - 1], "match_all на позициях %s, ожидался только последний" % catch
-print("  catch-all последним: ок")
+assert catch in ([], [len(secs) - 1]), "match_all на позициях %s" % catch
+print("  catch-all: %s" % ("последний" if catch else "нет (всё неразобранное — напрямую)"))
 
 # 2. у desync-секций не должно быть outbound_group_refs (ловушка 13)
 for s in secs:
@@ -100,15 +111,34 @@ for s in secs:
         assert c in conds, "%s: нет условия %s" % (s["id"], c)
 print("  все ссылки существуют: ок")
 
-# 5. счётчики
+# 5. списки не должны дублироваться между секцией и условием
+for s in secs:
+    sec_lists = set(s.get("community_lists") or [])
+    for cid in s.get("condition_refs") or []:
+        dup = sec_lists & set(conds[cid].get("community_lists") or [])
+        assert not dup, "%s: списки %s продублированы в условии %s" % (s["id"], dup, cid)
+print("  дублей списков между секцией и условием нет: ок")
+
+# 6. счётчики
 print("  секций: %d, условий: %d, балансировщиков: %d, групп: %d"
       % (len(secs), len(conds), len(bals), len(grps)))
 PY
 
 echo
-echo "== 6. Домены (симулятор, нужен живой бинарник) =="
+echo "== 6. Списки в каталоге tachyon-lists =="
+if [ "$SKIP_LISTS" = 1 ]; then
+  echo "пропущено (--skip-lists)"
+else
+  python3 "$ROOT/scripts/check_lists.py" "$WORK/generated.json" || {
+    echo "ВНИМАНИЕ: списки не сходятся с каталогом — переименуй списки в конфиге"
+    exit 1
+  }
+fi
+
+echo
+echo "== 7. Домены (симулятор, нужен живой бинарник) =="
 for d in api.openai.com www.roblox.com telegram.org youtube.com www.twitch.tv \
-         spotify.com hdrezka.ua yandex.ru cdnjs.cloudflare.com; do
+         spotify.com soundcloud.com hdrezka.ua yandex.ru cdnjs.cloudflare.com; do
   printf '  %-24s ' "$d"
   "$BIN" route_explain 192.168.1.10 "$d" 443 tcp 2>/dev/null \
     | python3 -c "import json,sys,re; t=json.load(sys.stdin).get('explanation',{}).get('ru',''); m=re.search(r'попал в секцию [«\'\"](.+?)[»\'\"]', t) or re.search(r'попал в секцию ([^\'\".,]+)', t); print(m.group(1) if m else t[:70])" \
@@ -116,7 +146,7 @@ for d in api.openai.com www.roblox.com telegram.org youtube.com www.twitch.tv \
 done
 
 echo
-echo "== 7. Карта маршрутизации =="
+echo "== 8. Карта маршрутизации =="
 python3 "$ROOT/scripts/routing_map.py" > "$WORK/map.md"
 if diff -q "$WORK/map.md" "$ROOT/docs/ROUTING-MAP.md" >/dev/null 2>&1; then
   echo "карта: совпадает с docs/ROUTING-MAP.md"
