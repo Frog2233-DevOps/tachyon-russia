@@ -145,6 +145,16 @@ log "скачано с: $(printf '%s' "$URL" | sed 's/token=[^&]*/token=***/')"
 head -c 1 "$PROFILE_TMP" | grep -q '{' || die "скачалось не JSON (проверь зеркала)"
 [ "$(wc -c < "$PROFILE_TMP")" -gt 1000 ] || die "файл подозрительно маленький"
 
+# Плейсхолдер session_secret из репозитория заменяем случайным. На готовом
+# сторе панель всё равно оставит свой секрет, а на чистой установке будет
+# уже не плейсхолдер.
+SECRET="$(head -c 32 /dev/urandom 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' 
+')"
+if [ -n "$SECRET" ]; then
+  sed -i "s|\"session_secret\": \"[^\"]*\"|\"session_secret\": \"$SECRET\"|" "$PROFILE_TMP" 2>/dev/null \
+    && log "session_secret в профиле заменён на случайный"
+fi
+
 VER="$(panel_version)"
 if [ -n "$VER" ]; then
   log "версия панели: $VER"
