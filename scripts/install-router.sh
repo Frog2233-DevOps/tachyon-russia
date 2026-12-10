@@ -4,22 +4,21 @@
 #   wget -O - https://raw.githubusercontent.com/Frog2233-DevOps/tachyon-russia/dev/scripts/install-router.sh | sh
 #
 # Файлы тянутся с GitHub, переносить их с компьютера не нужно.
+# Репозиторий публичный — авторизация не нужна.
 #
 # Переменные окружения (задаются перед запуском):
 #
 #   BRANCH=dev          ветка репозитория (dev | main)
 #   REPO=owner/name     свой форк, если схема лежит в нём
-#   TOKEN=<token>       токен доступа — НУЖЕН, если репозиторий приватный
 #   DATA_DIR=/etc/tachyon
 #   PANEL_PORT=1680     порт панели на роутере
-#   MIRRORS="..."       свои зеркала (через запятую пробелом)
+#   MIRRORS="..."       свои зеркала (через пробел)
 #
 # Требуется busybox wget или curl.
 set -u
 
 BRANCH=${BRANCH:-dev}
 REPO=${REPO:-Frog2233-DevOps/tachyon-russia}
-TOKEN=${TOKEN:-}
 DATA_DIR=${DATA_DIR:-/etc/tachyon}
 PANEL_PORT=${PANEL_PORT:-1680}
 RAW="https://raw.githubusercontent.com/$REPO/$BRANCH"
@@ -37,33 +36,14 @@ HAVE_CURL=0
 command -v curl >/dev/null 2>&1 && HAVE_CURL=1
 [ "$HAVE_WGET" = 1 ] || [ "$HAVE_CURL" = 1 ] || die "не найдены ни wget, ни curl"
 
-if [ -n "$TOKEN" ]; then
-  log "режим с токеном (приватный репозиторий)"
-else
-  log "режим без токена (репозиторий должен быть публичным)"
-fi
-
-with_token() {
-  # $1 — url. Токен добавляется query-параметром: его понимает и raw.githubusercontent,
-  # и busybox wget (который не умеет заголовки).
-  if [ -n "$TOKEN" ]; then
-    case "$1" in
-      *\?*) printf '%s&token=%s' "$1" "$TOKEN" ;;
-      *) printf '%s?token=%s' "$1" "$TOKEN" ;;
-    esac
-  else
-    printf '%s' "$1"
-  fi
-}
-
 fetch() {
   # $1 — путь внутри репозитория, $2 — куда положить. Печатает сработавший url.
   for base in $MIRRORS; do
-    url="$(with_token "$base/$1")"
+    url="$base/$1"
     if [ "$HAVE_WGET" = 1 ]; then
       wget -q -T 20 -O "$2" "$url" 2>/dev/null && [ -s "$2" ] && { echo "$url"; return 0; }
     else
-      curl -fsSL --max-time 20 -H "Authorization: token $TOKEN" -o "$2" "$url" 2>/dev/null \
+      curl -fsSL --max-time 20 -o "$2" "$url" 2>/dev/null \
         && [ -s "$2" ] && { echo "$url"; return 0; }
     fi
     rm -f "$2"
@@ -128,19 +108,20 @@ URL=$(fetch "config/tachyon-profile.json" "$PROFILE_TMP") || {
   cat >&2 <<'TXT'
 НЕ УДАЛОСЬ скачать профиль ни с одного зеркала. Возможные причины:
 
-  1. Репозиторий приватный. raw.githubusercontent.com на приватный репозиторий
-     без авторизации отдаёт 404. Что делать:
-       - сделать репозиторий публичным:
-         Settings -> Danger Zone -> Change visibility -> Public;
-       - или передать токен:
-         TOKEN=<ваш_токен> sh install-router.sh
-  2. Такого файла нет в ветке (BRANCH).
-  3. Нет доступа в интернет или все зеркала недоступны.
+  1. Нет доступа в интернет или все зеркала недоступны из этой сети.
+     Зеркала подбираются автоматически; можно задать свои:
+
+       MIRRORS="https://raw.githubusercontent.com/$REPO/$BRANCH https://cdn.jsdelivr.net/gh/$REPO@$BRANCH" sh install-router.sh
+
+  2. Такого файла нет в этой ветке. Проверь ветку: по умолчанию dev,
+     стабильная — main.
+
+  3. Репозиторий переименован или удалён.
 TXT
   rm -f "$PROFILE_TMP"
   exit 1
 }
-log "скачано с: $(printf '%s' "$URL" | sed 's/token=[^&]*/token=***/')"
+log "скачано с: $URL"
 
 head -c 1 "$PROFILE_TMP" | grep -q '{' || die "скачалось не JSON (проверь зеркала)"
 [ "$(wc -c < "$PROFILE_TMP")" -gt 1000 ] || die "файл подозрительно маленький"
@@ -148,8 +129,7 @@ head -c 1 "$PROFILE_TMP" | grep -q '{' || die "скачалось не JSON (п�
 # Плейсхолдер session_secret из репозитория заменяем случайным. На готовом
 # сторе панель всё равно оставит свой секрет, а на чистой установке будет
 # уже не плейсхолдер.
-SECRET="$(head -c 32 /dev/urandom 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' 
-')"
+SECRET="$(head -c 32 /dev/urandom 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \n')"
 if [ -n "$SECRET" ]; then
   sed -i "s|\"session_secret\": \"[^\"]*\"|\"session_secret\": \"$SECRET\"|" "$PROFILE_TMP" 2>/dev/null \
     && log "session_secret в профиле заменён на случайный"
@@ -188,7 +168,9 @@ if supports_safe_import "$VER" && [ "$HAVE_CURL" = 1 ] && [ -r "$IPC_TOKEN_FILE"
   esac
   rm -f "$IMPORT_SPEC"
 else
-  if ! supports_safe_import "$VER"; then
+  if [ -z "$VER" ]; then
+    log "панель не отвечает — импорт профиля невозможен"
+  elif ! supports_safe_import "$VER"; then
     log "панель $VER не умеет импортировать профиль без потери подписки"
     log "(нужно v2.0.1-rc.10 или новее)"
   elif [ "$HAVE_CURL" != 1 ]; then
