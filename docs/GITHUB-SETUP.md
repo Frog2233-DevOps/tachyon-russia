@@ -24,8 +24,7 @@ CI не требует бинарника `tachyon` — только Python 3.11
 > автоматически нельзя: у токена GitHub App нет scope `workflow`, а GitHub
 > разрешает записывать workflow-файлы только таким токеном. Добавь вручную:
 > **Settings -> Actions -> New workflow -> Create your own workflow**, вставь содержимое
-> файла. Либо закоммить его обычным `git push` с токеном, у которого scope
-> `workflow` есть.
+> файла.
 
 ## Как прислать изменение
 
