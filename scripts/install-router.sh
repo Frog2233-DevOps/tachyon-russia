@@ -144,16 +144,16 @@ fi
 
 # --- Путь 1. Импорт профиля через панель: секции заменяются, подписка остаётся.
 IMPORT_SPEC="/tmp/tachyon-snapshot-import.json"
-IPC_TOKEN_FILE="/tmp/tachyon-rs/ipc.token"
+LOCAL_IPC_FILE="/tmp/tachyon-rs/ipc.token"
 IMPORTED=0
 
-if supports_safe_import "$VER" && [ "$HAVE_CURL" = 1 ] && [ -r "$IPC_TOKEN_FILE" ]; then
-  IPC_TOKEN="$(cat "$IPC_TOKEN_FILE")"
+if supports_safe_import "$VER" && [ "$HAVE_CURL" = 1 ] && [ -r "$LOCAL_IPC_FILE" ]; then
+  LOCAL_IPC="$(cat "$LOCAL_IPC_FILE")"
   cp "$PROFILE_TMP" "$IMPORT_SPEC"
   chmod 600 "$IMPORT_SPEC" 2>/dev/null
   log "импортирую профиль через панель (подписка и ноды сохраняются)"
   RESP="$(curl -fsS --max-time 60 -X POST \
-      -H "x-tachyon-local-token: $IPC_TOKEN" \
+      -H "x-tachyon-local-token: $LOCAL_IPC" \
       -H "Content-Type: application/json" \
       -d '{"spec":"'"$IMPORT_SPEC"'","preserve_subscriptions":true}' \
       "http://127.0.0.1:$PANEL_PORT/api/snapshots/import" 2>/dev/null)"
@@ -176,7 +176,7 @@ else
   elif [ "$HAVE_CURL" != 1 ]; then
     log "curl не найден — импорт через панель невозможен"
   else
-    log "токен локального IPC не найден ($IPC_TOKEN_FILE) — панель не запущена?"
+    log "файл локального IPC не найден ($LOCAL_IPC_FILE) — панель не запущена?"
   fi
 fi
 
